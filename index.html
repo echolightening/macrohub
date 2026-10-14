@@ -602,8 +602,8 @@ function renderPhotoGrid() {
   photos.forEach((p, i) => {
     const wrap = document.createElement('div');
     wrap.className = 'photo-thumb-wrap';
-    const labelHtml = p.label ? `<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.65);color:#f0ede8;font-size:8px;text-align:center;padding:2px 0;line-height:1.2;">${p.label}</div>` : '';
-    wrap.innerHTML = `<img class="photo-thumb" src="${p.thumb}">${labelHtml}<button class="photo-thumb-remove" onclick="removePhoto(${i})">✕</button>`;
+    const labelHtml = p.label ? `<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.65);color:#f0ede8;font-size:8px;text-align:center;padding:2px 0;line-height:1.2;">${_escHtml(p.label)}</div>` : '';
+    wrap.innerHTML = `<img class="photo-thumb" src="${_escHtml(p.thumb)}">${labelHtml}<button class="photo-thumb-remove" onclick="removePhoto(${i})">✕</button>`;
     grid.appendChild(wrap);
   });
 
@@ -628,24 +628,38 @@ function setCardState(id, state) {
   document.getElementById('spin-'+id).style.display = state==='loading' ? 'inline-block' : 'none';
 }
 
+// HTML-escape + numeric-display helpers. Every stored, synced, or AI-returned value that reaches
+// innerHTML goes through _escHtml (text) or _numOrDash (macro numbers). Declarations hoist, so
+// the History code below can share them.
+function _escHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function _numOrDash(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  return Number.isFinite(n) ? n : '—';
+}
+// AI prose is plain text: escape it, keep line breaks. No markup is ever injected.
+function _proseHtml(str) { return _escHtml(str).replace(/\n/g, '<br>'); }
+
 function renderMini(data, prose) {
   const t = data.total;
-  const proseHtml = prose ? `<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">${prose}</div>` : '';
+  const proseHtml = prose ? `<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">${_proseHtml(prose)}</div>` : '';
   return `${proseHtml}<table class="macro-mini">
-    <tr class="cal-row"><td>calories</td><td>${t.cal}</td></tr>
-    <tr><td>protein</td><td>${t.pro}g</td></tr>
-    <tr><td>carbs</td><td>${t.carb}g</td></tr>
-    <tr><td>fat</td><td>${t.fat}g</td></tr>
-    <tr><td>sat fat</td><td>${t.satfat}g</td></tr>
-    <tr><td>fiber</td><td>${t.fiber}g</td></tr>
+    <tr class="cal-row"><td>calories</td><td>${_numOrDash(t.cal)}</td></tr>
+    <tr><td>protein</td><td>${_numOrDash(t.pro)}g</td></tr>
+    <tr><td>carbs</td><td>${_numOrDash(t.carb)}g</td></tr>
+    <tr><td>fat</td><td>${_numOrDash(t.fat)}g</td></tr>
+    <tr><td>sat fat</td><td>${_numOrDash(t.satfat)}g</td></tr>
+    <tr><td>fiber</td><td>${_numOrDash(t.fiber)}g</td></tr>
   </table>`;
 }
 
 function renderFull(id, data) {
-  const rows = data.items.map(i=>`<tr><td>${i.name}</td><td>${i.cal}</td><td>${i.pro}</td><td>${i.carb}</td><td>${i.fat}</td><td>${i.satfat}</td><td>${i.fiber}</td></tr>`).join('');
+  const rows = data.items.map(i=>`<tr><td>${_escHtml(i.name ?? '')}</td><td>${_numOrDash(i.cal)}</td><td>${_numOrDash(i.pro)}</td><td>${_numOrDash(i.carb)}</td><td>${_numOrDash(i.fat)}</td><td>${_numOrDash(i.satfat)}</td><td>${_numOrDash(i.fiber)}</td></tr>`).join('');
   const t = data.total;
   const rawHistory = (rawResponses[id]||[]).map((r,i)=>
-    `<div style="margin-bottom:10px;"><div style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Turn ${r.turn}${r.stage?' · '+r.stage:''}${r.prose?' · note below':''}</div>${r.prose?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">${r.prose}</div>`:''}<pre style="font-size:10px;color:var(--dim);white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:8px;border-radius:var(--rs);overflow-x:auto;">${JSON.stringify(r.data,null,2)}</pre></div>`
+    `<div style="margin-bottom:10px;"><div style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Turn ${_escHtml(r.turn ?? '')}${r.stage?' · '+_escHtml(r.stage):''}${r.prose?' · note below':''}</div>${r.prose?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">${_proseHtml(r.prose)}</div>`:''}<pre style="font-size:10px;color:var(--dim);white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:8px;border-radius:var(--rs);overflow-x:auto;">${_escHtml(JSON.stringify(r.data,null,2))}</pre></div>`
   ).join('');
   const rawId = `raw-${id}`;
   return `<div class="full-card">
@@ -659,7 +673,7 @@ function renderFull(id, data) {
     <div class="full-card-body">
       <table class="macro-full">
         <thead><tr><th>Item</th><th>Cal</th><th>Pro</th><th>Carb</th><th>Fat</th><th>Sat</th><th>Fib</th></tr></thead>
-        <tbody>${rows}<tr class="total-row"><td>Total</td><td>${t.cal}</td><td>${t.pro}</td><td>${t.carb}</td><td>${t.fat}</td><td>${t.satfat}</td><td>${t.fiber}</td></tr></tbody>
+        <tbody>${rows}<tr class="total-row"><td>Total</td><td>${_numOrDash(t.cal)}</td><td>${_numOrDash(t.pro)}</td><td>${_numOrDash(t.carb)}</td><td>${_numOrDash(t.fat)}</td><td>${_numOrDash(t.satfat)}</td><td>${_numOrDash(t.fiber)}</td></tr></tbody>
       </table>
       <div id="${rawId}" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">${rawHistory||'<span style="font-size:11px;color:var(--dim);">No raw responses yet.</span>'}</div>
     </div>
@@ -705,7 +719,7 @@ function updateFiveM() {
 
   document.getElementById('fivem-grid').innerHTML =
     [['Min',min],['Mean',mean],['Median',median],['Mode',modeVal],['Max',max]]
-    .map(([l,v])=>`<div class="stat-block"><div class="stat-n">${v}</div><div class="stat-l">${l}</div></div>`).join('');
+    .map(([l,v])=>`<div class="stat-block"><div class="stat-n">${typeof v === 'number' ? _numOrDash(v) : _escHtml(v)}</div><div class="stat-l">${l}</div></div>`).join('');
 
   const pluck=(key,fn)=>fn(...data.map(r=>r.total[key]));
   const plus={cal:pluck('cal',Math.max),pro:pluck('pro',Math.min),carb:pluck('carb',Math.max),fat:pluck('fat',Math.max),satfat:pluck('satfat',Math.max),fiber:pluck('fiber',Math.min)};
@@ -726,18 +740,18 @@ function updateFiveM() {
   };
 
   document.getElementById('fivem-plus-grid').innerHTML =
-    [['cal',plus.cal+' kcal',false,'cal'],['protein',plus.pro+'g',true,'pro'],['carbs',plus.carb+'g',false,'carb'],
-     ['fat',plus.fat+'g',false,'fat'],['sat fat',plus.satfat+'g',false,'satfat'],['fiber',plus.fiber+'g',true,'fiber']]
+    [['cal',_numOrDash(plus.cal)+' kcal',false,'cal'],['protein',_numOrDash(plus.pro)+'g',true,'pro'],['carbs',_numOrDash(plus.carb)+'g',false,'carb'],
+     ['fat',_numOrDash(plus.fat)+'g',false,'fat'],['sat fat',_numOrDash(plus.satfat)+'g',false,'satfat'],['fiber',_numOrDash(plus.fiber)+'g',true,'fiber']]
     .map(([l,v,w,k])=>`<div class="stat-block">
       <div class="stat-n${w?' stat-warn':''}">${v}</div>
       <div class="stat-l">${l}</div>
-      <div style="font-size:9px;color:${plusSrc[k].color};margin-top:2px;letter-spacing:0.04em;">${plusSrc[k].label}</div>
+      <div style="font-size:9px;color:${plusSrc[k].color};margin-top:2px;letter-spacing:0.04em;">${_escHtml(plusSrc[k].label)}</div>
     </div>`).join('');
 
   // Source pills with each AI's calorie contribution
   document.getElementById('source-pills').innerHTML = done.map(k=>{
     const cal = results[k].total.cal;
-    return `<span class="source-pill pill-${k}">${AI_CONFIGS[k].label} ${cal}</span>`;
+    return `<span class="source-pill pill-${k}">${_escHtml(AI_CONFIGS[k].label)} ${_numOrDash(cal)}</span>`;
   }).join('');
 
   document.getElementById('fivem-section').classList.add('visible');
@@ -1150,7 +1164,7 @@ async function runAI(id, userContent, isFollowup) {
 
   } catch(e) {
     setCardState(id, 'error');
-    document.getElementById('content-'+id).innerHTML = `<span class="error-msg">${e.message.slice(0,120)}</span>`;
+    document.getElementById('content-'+id).innerHTML = `<span class="error-msg">${_escHtml(String((e && e.message) || e).slice(0,120))}</span>`;
   }
 }
 
@@ -1220,8 +1234,8 @@ function renderFollowupPhotoGrid() {
   followupPhotos.forEach((p, i) => {
     const wrap = document.createElement('div');
     wrap.className = 'photo-thumb-wrap';
-    const labelHtml = p.label ? `<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.65);color:#f0ede8;font-size:8px;text-align:center;padding:2px 0;line-height:1.2;">${p.label}</div>` : '';
-    wrap.innerHTML = `<img class="photo-thumb" src="${p.thumb}">${labelHtml}<button class="photo-thumb-remove" onclick="removeFollowupPhoto(${i})">✕</button>`;
+    const labelHtml = p.label ? `<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.65);color:#f0ede8;font-size:8px;text-align:center;padding:2px 0;line-height:1.2;">${_escHtml(p.label)}</div>` : '';
+    wrap.innerHTML = `<img class="photo-thumb" src="${_escHtml(p.thumb)}">${labelHtml}<button class="photo-thumb-remove" onclick="removeFollowupPhoto(${i})">✕</button>`;
     grid.appendChild(wrap);
   });
 }
@@ -1883,7 +1897,7 @@ function renderHistory() {
 
   list.innerHTML = groups.map(([label, meals]) => `
     <div style="margin-bottom:14px;">
-      <div style="font-size:11px;margin-bottom:6px;color:var(--dim);">${label}</div>
+      <div style="font-size:11px;margin-bottom:6px;color:var(--dim);">${_escHtml(label)}</div>
       ${meals.map(m => _renderHistoryRow(m)).join('')}
     </div>
   `).join('');
@@ -1935,7 +1949,7 @@ function _renderHistoryRow(meal) {
       <div style="display:flex;justify-content:space-between;gap:8px;">
         <div style="flex:1;min-width:0;cursor:pointer;" data-act="toggle" data-id="${meal.meal_id}">
           <div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${preview}</div>
-          <div style="font-size:10px;margin-top:2px;color:var(--dim);">${time} · ${t.cal ?? '—'}cal · ${t.pro ?? '—'}g pro</div>
+          <div style="font-size:10px;margin-top:2px;color:var(--dim);">${_escHtml(time)} · ${_numOrDash(t.cal)}cal · ${_numOrDash(t.pro)}g pro</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="save-btn" style="padding:4px 8px;font-size:10px;" data-act="toggle" data-id="${meal.meal_id}">${expanded ? 'close' : 'details'}</button>
@@ -1963,10 +1977,7 @@ function toggleMealEdit(mealId) {
 
 const MACRO_KEYS = ['cal', 'pro', 'carb', 'fat', 'satfat', 'fiber'];
 
-// Meal text is free-form user input rendered via innerHTML -- escape it.
-function _escHtml(str) {
-  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
+// Meal text is free-form user input rendered via innerHTML -- escape it (_escHtml, defined with the UI helpers).
 
 // "142cal · 39g pro · 60g carb · 20g fat · 8g sat fat · 4g fiber", skipping absent fields.
 function _fullMacroLine(m) {
@@ -1983,7 +1994,7 @@ function _renderMealDetails(meal) {
   const logged = new Date(meal.logged_at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return `
     <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
-      <div style="font-size:10px;color:var(--dim);margin-bottom:4px;">What you entered · ${logged}</div>
+      <div style="font-size:10px;color:var(--dim);margin-bottom:4px;">What you entered · ${_escHtml(logged)}</div>
       <div style="font-size:12px;white-space:pre-wrap;word-break:break-word;line-height:1.5;">${meal.meal_text ? _escHtml(meal.meal_text) : '<span style="color:var(--dim);">(no text — photos only)</span>'}</div>
       <div style="font-size:10px;color:var(--dim);margin:10px 0 4px;">Meal total</div>
       <div style="font-size:11px;">${_fullMacroLine(meal.total)}</div>
