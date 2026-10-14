@@ -23,6 +23,12 @@ Last Fable review: 2026-07-09 @ eb6aa66 — plan authored and critiqued
 log and clears everything. Only API keys + settings persist (localStorage, `mk_*` keys).
 
 ## Progress
+**2026-10-14 — History "details" view (live, `641fd62`+`25dde6a`):** expanding a History row
+(button renamed edit -> details) shows the full entered text, logged time, all 6 macro totals, and
+untruncated items with all macros; user/AI text HTML-escaped, macro values number-coerced. Bench
+ADOPT WITH MODS (`fable-bench:macrohub-history-details`), headless-Chrome click-tested local + live.
+Run log: `~/local-ai/reviews/runlogs/macrohub-history-details.md`. Gate C review pending (AGENDA 51).
+
 **Fixes 2026-07-10 (operator-reported live, all pushed):**
 - `9e7b1d8` — Encrypt-payloads checkbox was genuinely dead (CSS `-webkit-appearance:none` meant
   for text inputs was also zeroing out the checkbox). Already committed locally by a prior
