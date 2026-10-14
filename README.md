@@ -100,7 +100,36 @@ Upload `index.html` to any static host. Recommended: GitHub Pages (free).
 
 Tap "configure keys ↓" → paste all API keys and EmailJS credentials → "save keys locally"
 
-Keys are stored in localStorage on your device only. Never transmitted anywhere except directly to each AI's API endpoint.
+AI keys are stored in localStorage on your device only and are never transmitted anywhere except directly to each AI's API endpoint. The separate sync credentials (see History, persistence and sync below) are a different case.
+
+---
+
+## History, persistence and sync
+
+**History.** Every estimated meal is saved on-device in IndexedDB (database `macrohub`) as soon as it
+is estimated, not only when you tap "new meal". The History panel browses meals by date, searches
+them, and shows a details view (full text, all macros). Per row you can reuse a meal (pulls it back
+into the input), delete it (a tombstone, so deletes sync), scale the whole meal by 1.5x/2x/any
+factor, or scale a single item by 0.5x/1.5x/2x/any factor.
+
+**Sync (optional).** Configure "configure sync" with a data repo (`owner/name`, a separate PRIVATE
+repo, not this deploy repo) and a GitHub personal access token. Sync is automatic (debounced after
+edits, every 5 minutes while the tab is visible, and once on page load) and merges last-write-wins
+per meal. The meal log is stored as one `meals.json` in that repo, AES-GCM encrypted by default
+(key derived from your passphrase with PBKDF2-SHA256). If encryption is on locally and the repo
+file is plaintext, sync refuses to merge it.
+
+**What leaves the device, and where credentials live:**
+- The sync PAT is sent to `api.github.com` (as a Bearer token) on every sync, along with your
+  (encrypted, if enabled) meal log. Use a fine-grained token scoped to the data repo only
+  (Contents: read/write).
+- The sync PAT **and the encryption passphrase are stored in plain localStorage** on this device,
+  next to the AI keys. Encryption protects the log from exposure on GitHub's side; it does not
+  protect against script running in this page's origin, or against someone with access to this
+  browser profile.
+- The PAT and passphrase are not included in "export settings".
+- The page loads two scripts from jsDelivr (`@emailjs/browser` pinned to an exact version, and
+  `pdfjs-dist@3.11.174`), both with Subresource Integrity hashes.
 
 ---
 
@@ -118,9 +147,9 @@ Keys are stored in localStorage on your device only. Never transmitted anywhere 
 ## Architecture
 
 Single HTML file. No dependencies except EmailJS and pdf.js, both loaded via plain
-`<script src>` CDN tags. All state is in-memory per session. API keys in localStorage.
+`<script src>` CDN tags. Session state (results, raw responses, conversation history) is in memory; meals persist in IndexedDB; keys and sync credentials are in localStorage.
 No server, no backend, no data leaves the device except direct API calls to each AI
-provider and EmailJS.
+provider, EmailJS, and (if sync is configured) api.github.com.
 
 ```
 index.html
