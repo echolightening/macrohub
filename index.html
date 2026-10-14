@@ -786,17 +786,27 @@ function repairJSON(str) {
   return s;
 }
 
+// Numeric coercion at the source: AI JSON may carry macros as strings ("12") or junk. Number()
+// them; non-finite becomes null, so sums (_recomputeMealTotal, mergeResults) can never
+// string-concatenate. Shared helpers _coerceMacro/_coerceMacroObj live with the sync ingest code.
+function _normalizeAiResult(d) {
+  if (!d || typeof d !== 'object') return d;
+  if (Array.isArray(d.items)) d.items = d.items.map(it => (it && typeof it === 'object') ? _coerceMacroObj(it) : it);
+  if (d.total && typeof d.total === 'object') d.total = _coerceMacroObj(d.total);
+  return d;
+}
+
 function parseResponse(text) {
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
   if (start === -1) throw new Error('No JSON found in response');
   const prose = text.slice(0, start).trim();
   let jsonStr = end !== -1 ? text.slice(start, end+1) : text.slice(start);
   try {
-    return { data: JSON.parse(jsonStr), prose };
+    return { data: _normalizeAiResult(JSON.parse(jsonStr)), prose };
   } catch(e) {
     // Try repairing truncated JSON
     const repaired = repairJSON(jsonStr);
-    return { data: JSON.parse(repaired), prose };
+    return { data: _normalizeAiResult(JSON.parse(repaired)), prose };
   }
 }
 function parseJSON(text) { return parseResponse(text).data; }
@@ -1537,12 +1547,12 @@ function makeMealRecord(mealText, items, total) {
     schema_version: MEALSTORE_SCHEMA_VERSION,
     meal_text: mealText || '',
     items: (items || []).map(it => ({
-      name: it.name, cal: it.cal, pro: it.pro, carb: it.carb, fat: it.fat,
-      satfat: it.satfat, fiber: it.fiber,
+      name: it.name, cal: _coerceMacro(it.cal), pro: _coerceMacro(it.pro), carb: _coerceMacro(it.carb),
+      fat: _coerceMacro(it.fat), satfat: _coerceMacro(it.satfat), fiber: _coerceMacro(it.fiber),
       // Reserved, unused fields (plan §1 Q3) — cheap forward-compat, nothing reads these yet.
       fooddb_id: null, provenance: 'ai-estimated', confidence: null, image_refs: [],
     })),
-    total: total || null,
+    total: total ? _coerceMacroObj(total) : null,
   };
 }
 
