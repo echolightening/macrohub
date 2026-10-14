@@ -128,8 +128,10 @@ file is plaintext, sync refuses to merge it.
   protect against script running in this page's origin, or against someone with access to this
   browser profile.
 - The PAT and passphrase are not included in "export settings".
-- The page loads two scripts from jsDelivr (`@emailjs/browser` pinned to an exact version, and
-  `pdfjs-dist@3.11.174`), both with Subresource Integrity hashes.
+- The page makes three fetches from jsDelivr: `@emailjs/browser` (pinned to an exact version) and
+  `pdfjs-dist@3.11.174`, both `<script>` tags with Subresource Integrity hashes; plus the pdf.js worker
+  (`pdf.worker.min.js`, version-pinned by path but NOT hash-verified — a Worker URL can't carry SRI;
+  loaded only when a PDF is uploaded). CDN integrity is therefore not yet complete.
 
 ---
 

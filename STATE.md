@@ -12,8 +12,9 @@ No backend; API keys live in localStorage on-device only. Deploys via GitHub Pag
 Architecture detail: `README.md` §Architecture; setup: `README.md` §Setup.
 
 ## Current status (2026-10-14)
-Code HEAD before this docs commit: `e7ebdc3` (Gate C hardening pass on top of `25dde6a`; local, not yet
-pushed or Gate B reviewed). Pipeline: v1d two-stage EXTRACT→JUDGE (frontier models never see images
+Code HEAD: `e7ebdc3` (Gate C hardening pass on top of `25dde6a`). Pushed under Bench verdict 2026-10-14
+(`fable-bench:macrohub-hardening`, = Gate B PASS); (c)#7 operator-pending (PAT fine-grained + scoped);
+Last Fable review unchanged until #7 confirmed. Follow-ups M2–M4: AGENDA item 51. Pipeline: v1d two-stage EXTRACT→JUDGE (frontier models never see images
 directly in that path; Claude stage-1 extract call effort-tuned), unchanged since `37acccb`.
 
 Last Fable review: 2026-07-09 @ eb6aa66 — plan authored and critiqued
