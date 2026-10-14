@@ -1766,6 +1766,8 @@ async function syncNow() {
     let remoteMeals = [];
     if (remoteFile) {
       remoteMeals = await decryptSyncPayload(remoteFile.envelope, passphrase);
+      if (!Array.isArray(remoteMeals)) throw new Error('Remote sync payload is not a meal list');
+      remoteMeals = remoteMeals.filter(m => m && _isValidMealId(m.meal_id));  // reject malformed/hostile ids
     }
     const localMeals = await listMeals();
     const merged = _mergeMealSets(localMeals, remoteMeals);
@@ -1851,9 +1853,15 @@ function _formatMealDateGroup(iso) {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+// meal_id is interpolated into data-* attributes and element ids; it must never carry markup
+// or script. Generated ids look like m_1760000000000_ab12cd. Anything else (e.g. from a synced
+// record written by another device) is rejected at sync ingest and skipped at render.
+const MEAL_ID_RE = /^m_\d+_[a-z0-9]+$/;
+function _isValidMealId(id) { return typeof id === 'string' && MEAL_ID_RE.test(id); }
+
 function renderHistory() {
   const query = document.getElementById('history-search').value.trim();
-  const filtered = _historyCache.filter(m => _mealMatchesSearch(m, query));
+  const filtered = _historyCache.filter(m => m && _isValidMealId(m.meal_id) && _mealMatchesSearch(m, query));
   const list = document.getElementById('history-list');
 
   if (filtered.length === 0) {
@@ -1881,6 +1889,40 @@ function renderHistory() {
   `).join('');
 }
 
+// Delegated handlers for every History control. Buttons carry data-act / data-id / data-idx /
+// data-factor; no inline onclick/onkeydown ever interpolates a meal_id or item index.
+function _historyAct(el) {
+  const id = el.dataset.id;
+  if (!_isValidMealId(id)) return;
+  const act = el.dataset.act;
+  const idxRaw = el.dataset.idx;
+  const idx = idxRaw === undefined || idxRaw === '' ? null : Number(idxRaw);
+  if (idx !== null && !Number.isInteger(idx)) return;
+  if (act === 'toggle') toggleMealEdit(id);
+  else if (act === 'reuse') reuseMeal(id);
+  else if (act === 'delete') deleteHistoryMeal(id);
+  else if (act === 'scale-whole') scaleWholeMeal(id, Number(el.dataset.factor));
+  else if (act === 'scale-item' && idx !== null) scaleItem(id, idx, Number(el.dataset.factor));
+  else if (act === 'custom-apply' || act === 'custom-input') {
+    const input = el.closest('.custom-scale').querySelector('input');
+    applyCustomScale(id, idx, input.value);
+  }
+}
+(function wireHistoryList() {
+  const list = document.getElementById('history-list');
+  list.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-act]');
+    if (!el || !list.contains(el) || el.dataset.act === 'custom-input') return;
+    _historyAct(el);
+  });
+  list.addEventListener('keydown', ev => {
+    const el = ev.target.closest('[data-act="custom-input"]');
+    if (!el || !list.contains(el) || ev.key !== 'Enter') return;
+    ev.preventDefault();
+    _historyAct(el);
+  });
+})();
+
 let _expandedMealId = null;  // which history row's edit panel is open, if any
 
 function _renderHistoryRow(meal) {
@@ -1891,14 +1933,14 @@ function _renderHistoryRow(meal) {
   return `
     <div style="border:1px solid var(--border);border-radius:var(--rs);padding:10px;margin-bottom:6px;">
       <div style="display:flex;justify-content:space-between;gap:8px;">
-        <div style="flex:1;min-width:0;cursor:pointer;" onclick="toggleMealEdit('${meal.meal_id}')">
+        <div style="flex:1;min-width:0;cursor:pointer;" data-act="toggle" data-id="${meal.meal_id}">
           <div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${preview}</div>
           <div style="font-size:10px;margin-top:2px;color:var(--dim);">${time} · ${t.cal ?? '—'}cal · ${t.pro ?? '—'}g pro</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button class="save-btn" style="padding:4px 8px;font-size:10px;" onclick="toggleMealEdit('${meal.meal_id}')">${expanded ? 'close' : 'details'}</button>
-          <button class="save-btn" style="padding:4px 8px;font-size:10px;" onclick="reuseMeal('${meal.meal_id}')">reuse</button>
-          <button class="save-btn" style="padding:4px 8px;font-size:10px;" onclick="deleteHistoryMeal('${meal.meal_id}')">delete</button>
+          <button class="save-btn" style="padding:4px 8px;font-size:10px;" data-act="toggle" data-id="${meal.meal_id}">${expanded ? 'close' : 'details'}</button>
+          <button class="save-btn" style="padding:4px 8px;font-size:10px;" data-act="reuse" data-id="${meal.meal_id}">reuse</button>
+          <button class="save-btn" style="padding:4px 8px;font-size:10px;" data-act="delete" data-id="${meal.meal_id}">delete</button>
         </div>
       </div>
       ${expanded ? _renderMealEditPanel(meal) : ''}
@@ -1957,8 +1999,8 @@ function _renderMealEditPanel(meal) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <span style="font-size:11px;color:var(--dim);">Per-item quantity, or scale the whole meal:</span>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button class="save-btn" style="padding:3px 8px;font-size:10px;" onclick="scaleWholeMeal('${meal.meal_id}', 1.5)">scale 1.5x</button>
-          <button class="save-btn" style="padding:3px 8px;font-size:10px;" onclick="scaleWholeMeal('${meal.meal_id}', 2)">scale 2x</button>
+          <button class="save-btn" style="padding:3px 8px;font-size:10px;" data-act="scale-whole" data-id="${meal.meal_id}" data-factor="1.5">scale 1.5x</button>
+          <button class="save-btn" style="padding:3px 8px;font-size:10px;" data-act="scale-whole" data-id="${meal.meal_id}" data-factor="2">scale 2x</button>
           ${_customScaleControl(meal.meal_id, null)}
         </div>
       </div>
@@ -1969,9 +2011,9 @@ function _renderMealEditPanel(meal) {
             <div style="font-size:9px;color:var(--dim);">${_fullMacroLine(it)}</div>
           </div>
           <div style="display:flex;gap:4px;flex-shrink:0;align-items:center;">
-            <button class="save-btn" style="padding:2px 6px;font-size:9px;" onclick="scaleItem('${meal.meal_id}', ${idx}, 0.5)">0.5x</button>
-            <button class="save-btn" style="padding:2px 6px;font-size:9px;" onclick="scaleItem('${meal.meal_id}', ${idx}, 1.5)">1.5x</button>
-            <button class="save-btn" style="padding:2px 6px;font-size:9px;" onclick="scaleItem('${meal.meal_id}', ${idx}, 2)">2x</button>
+            <button class="save-btn" style="padding:2px 6px;font-size:9px;" data-act="scale-item" data-id="${meal.meal_id}" data-idx="${idx}" data-factor="0.5">0.5x</button>
+            <button class="save-btn" style="padding:2px 6px;font-size:9px;" data-act="scale-item" data-id="${meal.meal_id}" data-idx="${idx}" data-factor="1.5">1.5x</button>
+            <button class="save-btn" style="padding:2px 6px;font-size:9px;" data-act="scale-item" data-id="${meal.meal_id}" data-idx="${idx}" data-factor="2">2x</button>
             ${_customScaleControl(meal.meal_id, idx)}
           </div>
         </div>
@@ -1986,15 +2028,15 @@ function _renderMealEditPanel(meal) {
 // Enter key applies too, not just the button click.
 function _customScaleControl(mealId, itemIndex) {
   const inputId = `custom-scale-${mealId}-${itemIndex === null ? 'whole' : itemIndex}`;
-  const applyCall = itemIndex === null
-    ? `applyCustomScale('${mealId}', null, document.getElementById('${inputId}').value)`
-    : `applyCustomScale('${mealId}', ${itemIndex}, document.getElementById('${inputId}').value)`;
+  const idxAttr = itemIndex === null ? '' : ` data-idx="${itemIndex}"`;
   return `
+    <span class="custom-scale" style="display:inline-flex;gap:inherit;align-items:center;">
     <input type="number" id="${inputId}" placeholder="e.g. 1.75" step="0.05" min="0"
       style="width:56px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);
       padding:2px 5px;color:var(--text);font-family:var(--font-mono);font-size:9px;-webkit-appearance:none;"
-      onkeydown="if(event.key==='Enter'){${applyCall};event.preventDefault();}">
-    <button class="save-btn" style="padding:2px 6px;font-size:9px;" onclick="${applyCall}">apply</button>
+      data-act="custom-input" data-id="${mealId}"${idxAttr}>
+    <button class="save-btn" style="padding:2px 6px;font-size:9px;" data-act="custom-apply" data-id="${mealId}"${idxAttr}>apply</button>
+    </span>
   `;
 }
 
