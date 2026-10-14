@@ -1758,6 +1758,31 @@ function _mergeMealSets(localMeals, remoteMeals) {
   return Array.from(byId.values());
 }
 
+// Ingest validation for records pulled from the remote file. Requires a well-formed meal_id
+// (otherwise null = drop) and coerces macro fields to finite numbers or null, so a malformed or
+// hostile record can neither break the put loop nor string-concatenate in _recomputeMealTotal.
+// Valid records pass through otherwise unchanged (LWW merge behaviour is not affected).
+function _coerceMacro(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+function _coerceMacroObj(o) {
+  if (!o || typeof o !== 'object') return o === undefined ? undefined : null;
+  const out = { ...o };
+  for (const k of ['cal', 'pro', 'carb', 'fat', 'satfat', 'fiber']) {
+    if (k in out) out[k] = _coerceMacro(out[k]);
+  }
+  return out;
+}
+function _sanitizeRemoteMeal(m) {
+  if (!m || typeof m !== 'object' || !_isValidMealId(m.meal_id)) return null;
+  const out = { ...m };
+  if ('items' in out) out.items = Array.isArray(out.items) ? out.items.filter(it => it && typeof it === 'object').map(_coerceMacroObj) : [];
+  if ('total' in out) out.total = _coerceMacroObj(out.total);
+  return out;
+}
+
 function _setSyncStatus(text) {
   const el = document.getElementById('sync-status');
   if (el) el.textContent = text;
@@ -1778,10 +1803,21 @@ async function syncNow() {
   try {
     const remoteFile = await _githubGetFile(repo, pat);
     let remoteMeals = [];
+    let skipped = 0;
     if (remoteFile) {
-      remoteMeals = await decryptSyncPayload(remoteFile.envelope, passphrase);
-      if (!Array.isArray(remoteMeals)) throw new Error('Remote sync payload is not a meal list');
-      remoteMeals = remoteMeals.filter(m => m && _isValidMealId(m.meal_id));  // reject malformed/hostile ids
+      // Downgrade guard: with local encryption ON, a plaintext remote envelope is never merged
+      // (and nothing is pushed back) -- someone/something wrote it unencrypted.
+      if (encrypt && remoteFile.envelope.encrypted !== true) {
+        const msg = 'Sync refused: remote file is NOT encrypted but local encryption is on. Nothing was merged or pushed.';
+        _setSyncStatus(msg);
+        showToast('Sync refused: remote file is plaintext');
+        console.error(msg);
+        return;
+      }
+      const decoded = await decryptSyncPayload(remoteFile.envelope, passphrase);
+      if (!Array.isArray(decoded)) throw new Error('Remote sync payload is not a meal list');
+      remoteMeals = decoded.map(_sanitizeRemoteMeal).filter(Boolean);
+      skipped = decoded.length - remoteMeals.length;
     }
     const localMeals = await listMeals();
     const merged = _mergeMealSets(localMeals, remoteMeals);
@@ -1797,7 +1833,7 @@ async function syncNow() {
 
     localStorage.setItem('mk_sync-last', new Date().toISOString());
     const liveCount = merged.filter(m => !m.deleted).length;
-    _setSyncStatus(`Synced ${liveCount} meal(s) — ${new Date().toLocaleTimeString()}`);
+    _setSyncStatus(`Synced ${liveCount} meal(s) — ${new Date().toLocaleTimeString()}` + (skipped ? ` (${skipped} invalid remote record(s) skipped)` : ''));
     if (_historyOpen) { _historyCache = await listVisibleMeals(); renderHistory(); }
   } catch (e) {
     console.error('Sync failed', e);
