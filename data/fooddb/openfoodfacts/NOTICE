@@ -1,0 +1,29 @@
+Open Food Facts data — NOTICE
+=============================
+
+Source
+  The records in openfoodfacts.json (this directory) are derived from Open Food Facts
+  (https://world.openfoodfacts.org), via its official English-tagged static export. They were
+  filtered and normalised by scripts/ingest_off.py (30,000-record seed cap).
+
+Licence
+  Open Database License (ODbL) v1.0 — https://opendatacommons.org/licenses/odbl/1-0/
+  Individual contents of the database are under the Database Contents Licence (DbCL) v1.0 —
+  https://opendatacommons.org/licenses/dbcl/1-0/
+
+Attribution (required)
+  Data sourced from Open Food Facts (https://world.openfoodfacts.org), (c) Open Food Facts
+  contributors, licensed under the Open Database License (ODbL) v1.0.
+
+Offer under the ODbL
+  This shard (data/fooddb/openfoodfacts/openfoodfacts.json) is a derivative database of Open
+  Food Facts and is offered to the public under the ODbL v1.0, with the attribution above. If
+  you redistribute it or a database derived from it, the ODbL's attribution and share-alike
+  terms apply to you.
+
+Segregation
+  This shard is kept segregated from the other fooddb shards (usda/, menustat/), which come from
+  different sources under different terms and are NOT licensed under the ODbL. Records are never
+  merged into a mixed-source shard. The ODbL covers only the files in this directory.
+
+This notice is informational and is not legal advice.
