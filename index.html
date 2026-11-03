@@ -678,10 +678,12 @@ function reconcileSheetJudge(judged, draft) {
 
 const PROMPT_SYSTEM = `You are a precise macro estimator. Use realistic restaurant portions. Be precise, not conservative.` + SHEET_RULES;
 
-const PROMPT_INITIAL_TEXT  = `Estimate macros for this meal. Return ONLY a valid JSON object — no markdown, no backticks, no explanation. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}\n\nMeal: `;
-const PROMPT_INITIAL_IMG   = `Look at these meal photos and estimate macros for everything you can see. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}`;
-const PROMPT_INITIAL_BOTH  = `Look at these meal photos AND use this description. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}\n\nDescription: `;
-const PROMPT_FOLLOWUP      = `Update your macro estimate based on this correction/clarification. Respond in two parts:\n1. A brief plain-English explanation (2-4 sentences) of what changed and why — what items were adjusted, added, or removed.\n2. The complete updated JSON on a new line, in this exact shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}\nNo markdown, no backticks around the JSON.\n\nCorrection: `;
+const SHEET_SHAPE_NOTE = ` Items matched to a restaurant sheet ALSO carry "sheet" and "multiple" or "grams", exactly as the system rules say; never drop them.`;
+
+const PROMPT_INITIAL_TEXT  = `Estimate macros for this meal. Return ONLY a valid JSON object — no markdown, no backticks, no explanation. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}\n\nMeal: `;
+const PROMPT_INITIAL_IMG   = `Look at these meal photos and estimate macros for everything you can see. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}`;
+const PROMPT_INITIAL_BOTH  = `Look at these meal photos AND use this description. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}\n\nDescription: `;
+const PROMPT_FOLLOWUP      = `Update your macro estimate based on this correction/clarification. Respond in two parts:\n1. A brief plain-English explanation (2-4 sentences) of what changed and why — what items were adjusted, added, or removed.\n2. The complete updated JSON on a new line, in this exact shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}\nNo markdown, no backticks around the JSON.\n\nCorrection: `;
 
 // ── State ──────────────────────────────────────────────────────────────────
 let photos = []; // [{b64, mime, thumb}]
@@ -1220,7 +1222,7 @@ async function judgeClaude(data, prose, key) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-06-01'},
-    body:JSON.stringify({model:'claude-fable-5',max_tokens:1200,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
+    body:JSON.stringify({model:'claude-fable-5',max_tokens:4000,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(`Claude judge ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
@@ -1460,6 +1462,10 @@ async function runAI(id, userContent, isFollowup) {
         finalResult = judgedData;
       } catch(e) {
         judgeFailed = true;
+        // Keep the reason in `stage`, not `prose`: the raw ↕ view shows it, while the email log
+        // and Nourish (which read prose) stay clean.
+        if (!rawResponses[id]) rawResponses[id] = [];
+        rawResponses[id].push({ turn: (rawResponses[id].slice(-1)[0] || {}).turn || turnNum, data: finalResult, prose: '', stage: 'judge failed: ' + String((e && e.message) || e).slice(0, 200) });
       }
     }
 

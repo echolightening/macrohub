@@ -44,7 +44,13 @@ name carries `[... sheet]`. **Fogo de Chão (2026-11-03)** from `Fogo_de_Chao_Nu
 to the sheet calories (4/4/9), labelled `macros est.`. Operator chose this over calories-only. Cucumbers use the
 tracker tab's 10 kcal (sheet says 0); the tracker's two `(est.)` rows (Charred Corn, Ribeye ~5oz) are included.
 Prompt is now ~13.5k chars per call. Diff is past the 400-line Gate B threshold: a push needs a Bench review.
-Sheet edits need a matching edit to these constants. Tests:
+**Follow-up 2026-11-03 (first phone meal):** Claude/GPT/Gemini applied the Poke sheet exactly (805.8 kcal);
+Grok used table numbers but omitted `sheet`/`multiple`, so code never took over. Fix: `SHEET_SHAPE_NOTE` appended to
+every JSON-shape prompt. Claude lane showed "unjudged"; HYPOTHESIS, UNPROVEN: judgeClaude `max_tokens` 1200 too small,
+raised to 4000 (Bench region-(a) waiver for that literal only). A judge failure now records its reason in the raw ↕
+view (`stage: 'judge failed: …'`, kept out of prose so the email log and Nourish stay clean). The next phone meal
+decides it: if "unjudged" recurs, read the raw view's reason before changing anything else. Grok compliance also
+needs a real phone meal. Sheet edits need a matching edit to these constants. Tests:
 `node tools/test_restaurant_sheets.mjs` (expected values from the operator's xlsx files); mocked 4-lane run in
 headless Chrome; real-model tagging checked on Haiku only, not on the four production models.
 
