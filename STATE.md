@@ -27,7 +27,7 @@ session state (`results`, `histories`, `rawResponses`) is still cleared by `newM
 settings are in localStorage (`mk_*`), including the sync PAT and passphrase.
 
 ## Progress
-**2026-11-02 — Restaurant sheets (committed `dddd3bb`; Bench deploy ADOPT WITH MODS + region-(a) waiver 2026-11-03, `~/local-ai/reviews/runlogs/macrohub-restaurant-sheets.md`; follow-ups 1–3 non-blocking; awaiting operator push):** Poke House, The Halal
+**2026-11-02 — Restaurant sheets (committed `dddd3bb`; Bench deploy ADOPT WITH MODS + region-(a) waiver 2026-11-03, `~/local-ai/reviews/runlogs/macrohub-restaurant-sheets.md`; follow-ups 1–3 non-blocking; LIVE 2026-11-03 at `a3ee7ac`, operator push, Pages build success, mocked 4-lane run passed on the live URL):** Poke House, The Halal
 Guys and Fogo de Chão use published tables instead of model estimates, only when the restaurant is named or branded.
 `// ── Restaurant sheets` in `index.html` holds `POKE_SHEET`, `HALAL_SHEET` and `SHEET_RULES` (appended to
 `PROMPT_SYSTEM`). Models return `sheet` + `multiple`/`grams`; `applyRestaurantSheets()` in `runAI` overwrites
