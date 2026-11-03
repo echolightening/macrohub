@@ -379,7 +379,304 @@ const AI_CONFIGS = {
   grok:   { label:'Grok',   color:'#c4b5f7', model:'grok-4.3' },
 };
 
-const PROMPT_SYSTEM = `You are a precise macro estimator. Use realistic restaurant portions. Be precise, not conservative.`;
+// ── Restaurant sheets (operator, 2026-11-02) ────────────────────────────────
+// Published nutrition for three restaurants, used INSTEAD of model estimates. The models only
+// identify the item and portion; applyRestaurantSheets() does the arithmetic, so no lane can
+// drift from these numbers and the judge can't "correct" them.
+// Poke House: "Round Rock Poke House Calculator.xlsx" (official guide, values as printed).
+// Halal Guys: "halal guys.xlsx" Small-platter rows (thehalalguys.com/nutrition); sauces and
+// toppings come from the same official table. '*' in the source counts as 0. The source lists
+// most items twice; per the operator's sheet each row below takes everything from the row
+// with the logo marker and protein from the other row (the lower one).
+// Operator override for Ahi Tuna and Salmon, whose printed macros contradict their calories:
+// everything is 2x the printed value except protein, which is 0.75x. Deliberately conservative.
+// Row shapes: [id, name, category, servingOz, cal, fat, satfat, carb, fiber, pro]
+const POKE_SHEET = [
+  ["brown-rice","Brown Rice","Base",8,218,2,0,46,4,5],
+  ["white-rice","White Rice","Base",8,242,0,0,53,1,4],
+  ["salad-mix","Salad Mix","Base",2,10,0,0,3,2,2],
+  ["seaweed-wrap","Seaweed Wrap","Base",5,182,1,0,40,0,4],
+  ["hot-cheetos-wrap","Hot Cheetos Wrap","Base",6,352,12,2,55,1,5],
+  ["ahi-tuna","Ahi Tuna","Protein",2,122,2,0,0,0,19.5],
+  ["salmon","Salmon","Protein",2,232,30,8,0,0,17.25],
+  ["spicy-tuna","Spicy Tuna","Protein",2,89,3,1,0,0,14],
+  ["classic-ahi-tuna","Classic Ahi Tuna","Protein",2,111,5,1,1,0,15],
+  ["shrimp","Shrimp","Protein",2,55,1,0,0,0,12],
+  ["tofu","Tofu","Protein",2,47,3,0,1,1,5],
+  ["citrus-ponzu","Citrus Ponzu","Sauce",1,0,0,0,0,0,0],
+  ["citrus-ponzu-soy","Citrus Ponzu (With Soy)","Sauce",1,20,0,0,4,0,0],
+  ["garlic-miso","Garlic Miso","Sauce",1,52,3,0,4,1,2],
+  ["korean-chili","Korean Chili","Sauce",1,137,10,1,12,0,1],
+  ["house","House","Sauce",1,79,8,1,1,0,2],
+  ["house-on-fire","House on Fire","Sauce",1,38,4,1,1,0,1],
+  ["sesame-shoyu","Sesame Shoyu","Sauce",1,82,8,1,1,0,3],
+  ["spicy-house","Spicy House","Sauce",1,58,6,1,1,0,2],
+  ["sweet-ginger","Sweet Ginger","Sauce",1,40,1,0,6,0,1],
+  ["avocado","Avocado","Mix-ins",2,90,8,1,5,4,1],
+  ["cilantro","Cilantro","Mix-ins",0.25,2,0,0,0,0,0],
+  ["corn","Corn","Mix-ins",1,23,0,0,5,1,1],
+  ["crab-salad","Crab Salad","Mix-ins",1.25,146,11,2,5,0,4],
+  ["cucumber","Cucumber","Mix-ins",1,4,0,0,1,0,0],
+  ["edamame","Edamame","Mix-ins",1,34,2,0,2,1,3],
+  ["jalapenos","Jalapenos","Mix-ins",0.5,4,0,0,1,0,0],
+  ["masago","Masago","Mix-ins",0.5,18,1,0,2,0,1],
+  ["onion","Onion","Mix-ins",0.75,7,0,0,1,0,0],
+  ["pineapple","Pineapple","Mix-ins",2,32,0,0,8,0,0],
+  ["red-cabbage","Red Cabbage","Mix-ins",0.5,4,0,0,1,0,0],
+  ["scallion","Scallion","Mix-ins",0.25,8,0,0,2,1,0],
+  ["seaweed-salad","Seaweed Salad","Mix-ins",1.25,34,2,0,4,1,1],
+  ["chili-flakes","Chili Flakes","Toppings",0.1,9,0,0,2,1,0],
+  ["furikake","Furikake","Toppings",0.1,14,1,0,1,1,1],
+  ["garlic-crisps","Garlic Crisps","Toppings",0.1,13,1,0,2,0,0],
+  ["ginger","Ginger","Toppings",1,5,0,0,5,0,0],
+  ["hot-cheetos","Hot Cheetos","Toppings",0.2,34,2,0,3,0,0],
+  ["onion-flakes","Onion Flakes","Toppings",0.2,34,2,1,2,0,0],
+  ["sesame-seeds","Sesame Seeds","Toppings",0.1,16,1,0,1,0,0],
+  ["shredded-nori","Shredded Nori","Toppings",0.1,0,0,0,0,0,0],
+  ["spicy-mayo","Spicy Mayo","Toppings",1,180,20,3,2,0,0],
+  ["tempura-crisps","Tempura Crisps","Toppings",0.1,17,1,0,1,0,0],
+  ["wasabi","Wasabi","Toppings",0.5,4,0,0,0,0,0],
+  ["wasabi-aioli","Wasabi Aioli","Toppings",1,181,20,3,2,0,0],
+  ["miso-soup","Miso Soup","Sides",6,54,3,0,4,1,4],
+  ["chocolate-mochi","Chocolate Mochi","Sides",1.5,110,3,2,19,0,1],
+  ["green-tea-mochi","Green Tea Mochi","Sides",1.5,110,3,2,18,0,1],
+  ["kona-coffee-mochi","Kona Coffee Mochi","Sides",1.5,110,3,2,18,0,1],
+  ["mango-mochi","Mango Mochi","Sides",1.5,110,3,2,18,0,1],
+  ["strawberry-mochi","Strawberry Mochi","Sides",1.5,110,3,2,18,0,1],
+];
+// [id, name, baseGrams, cal, fat, satfat, carb, fiber, pro, proteinBaseGrams?]
+const HALAL_SHEET = [
+  ["beef-gyro","Beef Gyro",113,454,21,10,24,0,15],
+  ["chicken","Chicken",113,182,5,1,2,0,22],
+  ["falafel","Falafel",113,412,23,4,38,13,10,111],
+  ["chicken-wings","Chicken Wings",252,733,41,10,15,0,75],
+  ["bbq-chicken","BBQ Chicken",142,229,5,2,7,0,27],
+  ["rice","Rice",113,190,2,0,40,1,4],
+  ["lettuce","Lettuce",71,10,0,0,2,0,0],
+  ["tomatoes","Tomatoes",28,5,0,0,1,0,0],
+  ["pita","Pita",39,112,1,0,21,1,2,28],
+  ["white-sauce","White Sauce",57,300,28,4,11,7,0],
+  ["hot-sauce","Hot Sauce",7,7,0,0,1,1,0],
+  ["bbq-sauce","BBQ Sauce",6,11,0,0,3,0,0],
+  ["tahini","Tahini",28,92,8,1,3,3,3],
+  ["green-peppers","Green Peppers",28,5,0,0,1,1,0],
+  ["onions","Onions",28,8,0,0,2,1,0],
+  ["olives","Olives",28,49,4,1,2,2,0],
+  ["jalapenos","Jalapenos",28,5,0,0,1,1,0],
+];
+// Fogo de Chão: "Fogo_de_Chao_Nutrition2.xlsx" gives calories only, and Fogo publishes no macros.
+// Calories are locked to the sheet; each model estimates the other macros, which are then scaled
+// to add up to the sheet calories (4/4/9). Operator decisions: Cucumbers use 10 kcal (the sheet's
+// Meal Tracker tab) instead of 0, and the tracker's two "(est.)" rows are included.
+// [id, name, section, portion, servingOz, cal]
+const FOGO_SHEET = [
+  ["apple-manchego-salad", "Apple Manchego Salad", "Market Table", "Spoon", 2, 35],
+  ["arugula", "Arugula", "Market Table", "Tong", 1, 5],
+  ["asparagus", "Asparagus", "Market Table", "2 Each", 1.5, 6],
+  ["basil-dressing", "Basil Dressing", "Market Table", "Spoon", 0.9, 80],
+  ["black-bean-noodle-pasta-salad", "Black Bean Noodle Pasta Salad", "Market Table", "Spoon", 2, 80],
+  ["brazilian-potato-salad", "Brazilian Potato Salad", "Market Table", "Spoon", 2, 100],
+  ["brazilian-vinaigrette", "Brazilian Vinaigrette", "Market Table", "Spoon", 2, 25],
+  ["broccoli", "Broccoli", "Market Table", "2 Florets", 2.5, 25],
+  ["brown-sugar-black-pepper-bacon", "Brown Sugar & Black Pepper Bacon", "Market Table", "Slice", 0.5, 75],
+  ["butter", "Butter", "Market Table", "Each", 0.2, 35],
+  ["caesar-dressing", "Caesar Dressing", "Market Table", "Spoon", 0.9, 110],
+  ["caesar-salad", "Caesar Salad", "Market Table", "Tong", 2, 50],
+  ["calabrese-salami", "Calabrese Salami", "Market Table", "4 Slices", 0.8, 90],
+  ["cantaloupe", "Cantaloupe", "Market Table", "1/2 Cup", 3.2, 30],
+  ["cherry-tomatoes", "Cherry Tomatoes", "Market Table", "Each", 1, 5],
+  ["chimichurri-fried-rice", "Chimichurri Fried Rice", "Market Table", "Spoon", 2, 100],
+  ["citrus-chicken-salad", "Citrus Chicken Salad", "Market Table", "Tong", 2, 130],
+  ["cornichons", "Cornichons", "Market Table", "Each", 0.2, 3],
+  ["charred-corn-est", "Charred Corn (est.)", "Market Table", "Serving", 3, 110],
+  ["corn-chowder-soup", "Corn Chowder Soup", "Market Table", "Bowl", 6.5, 270],
+  ["cucumbers", "Cucumbers", "Market Table", "1/4 Cup", 0.9, 10],
+  ["cucumber-and-onion-salad", "Cucumber and Onion Salad", "Market Table", "Spoon", 1.9, 10],
+  ["dedo-de-moca", "Dedo de Moca", "Market Table", "Ounce", 1, 5],
+  ["edamame", "Edamame", "Market Table", "1/4 Cup", 1.4, 45],
+  ["fig-preserve", "Fig Preserve", "Market Table", "Tbsp", 0.6, 50],
+  ["fresh-mozzarella-cheese", "Fresh Mozzarella Cheese", "Market Table", "Each", 1, 80],
+  ["gigante-bean-salad", "Gigante Bean Salad", "Market Table", "Spoon", 3, 120],
+  ["grain-mustard", "Grain Mustard", "Market Table", "Tbsp", 0.5, 25],
+  ["grana-padano", "Grana Padano", "Market Table", "Ounce", 1, 122],
+  ["grape-tomatoes", "Grape Tomatoes", "Market Table", "5 Each", 3, 15],
+  ["hummus-seasonal", "Hummus, Seasonal", "Market Table", "Spoon", 2, 110],
+  ["hummus-gaucho-style", "Hummus, Gaucho Style", "Market Table", "Spoon", 2, 148],
+  ["imported-hearts-of-palm", "Imported Hearts of Palm", "Market Table", "Each", 1.4, 0],
+  ["imported-salami", "Imported Salami", "Market Table", "2 Slices", 0.7, 50],
+  ["italian-bread", "Italian Bread", "Market Table", "Slice", 1, 80],
+  ["italian-dressing", "Italian Dressing", "Market Table", "Spoon", 0.9, 70],
+  ["jalapenos", "Jalapeños", "Market Table", "Spoon", 0.7, 25],
+  ["kale-mango-salad", "Kale Mango Salad", "Market Table", "Tong", 2, 25],
+  ["lime-vinaigrette-dressing", "Lime Vinaigrette Dressing", "Market Table", "Spoon", 2, 290],
+  ["malagueta-peppers", "Malagueta Peppers", "Market Table", "Ounce", 0.25, 15],
+  ["manchego-cheese", "Manchego Cheese", "Market Table", "Slice", 0.7, 80],
+  ["marinated-mushrooms", "Marinated Mushrooms", "Market Table", "Spoon", 2, 60],
+  ["mediterranean-eggplant", "Mediterranean Eggplant", "Market Table", "Tong", 2, 45],
+  ["mixed-greens", "Mixed Greens", "Market Table", "Tong", 0.8, 0],
+  ["mixed-olive-mix-w-citrus", "Mixed Olive Mix w/ Citrus", "Market Table", "Spoon", 1, 160],
+  ["mortadella", "Mortadella", "Market Table", "Each", 2, 180],
+  ["mozzarella-caprese-salad", "Mozzarella Caprese Salad", "Market Table", "Spoon", 2.1, 85],
+  ["pao-de-queijo-croutons", "Pão de Queijo Croutons", "Market Table", "1/4 Cup", 1, 120],
+  ["papaya", "Papaya", "Market Table", "1/4 Cup", 1.3, 15],
+  ["parma-leg", "Parma Leg", "Market Table", "Ounce", 1, 60],
+  ["parmesan-cheese", "Parmesan Cheese", "Market Table", "Tbsp", 0.2, 25],
+  ["pear-arugula-salad", "Pear & Arugula Salad", "Market Table", "Spoon", 2, 70],
+  ["peppadew-peppers", "Peppadew Peppers", "Market Table", "Each", 0.7, 20],
+  ["pickled-red-onions", "Pickled Red Onions", "Market Table", "Tong", 2, 25],
+  ["pineapple", "Pineapple", "Market Table", "1/4 Cup", 1.5, 20],
+  ["pomegranate", "Pomegranate", "Market Table", "1/4 Cup", 1.6, 35],
+  ["power-greens-salad", "Power Greens Salad", "Market Table", "Tong", 2, 20],
+  ["prosciutto", "Prosciutto", "Market Table", "Slice", 0.6, 35],
+  ["pumpkin-seeds", "Pumpkin Seeds", "Market Table", "1 tsp", 0.1, 15],
+  ["quinoa-tabouleh", "Quinoa Tabouleh", "Market Table", "Spoon", 2, 40],
+  ["ranch-dressing", "Ranch Dressing", "Market Table", "Spoon", 0.9, 130],
+  ["roasted-apple-butternut-squash", "Roasted Apple & Butternut Squash", "Market Table", "Spoon", 2, 35],
+  ["roasted-artichokes", "Roasted Artichokes", "Market Table", "Tong", 2, 50],
+  ["roasted-baby-peppers", "Roasted Baby Peppers", "Market Table", "Tong", 2, 100],
+  ["roasted-beets-and-oranges", "Roasted Beets and Oranges", "Market Table", "Spoon", 1.4, 15],
+  ["roasted-cauliflower-salad", "Roasted Cauliflower Salad", "Market Table", "Spoon", 2, 70],
+  ["roasted-garlic-cloves", "Roasted Garlic Cloves", "Market Table", "3 Cloves", 0.3, 30],
+  ["roasted-zucchini", "Roasted Zucchini", "Market Table", "Slice", 1.6, 20],
+  ["romaine", "Romaine", "Market Table", "Tong", 0.8, 0],
+  ["seasonal-feta-cheese", "Seasonal Feta Cheese", "Market Table", "2 Pieces", 2, 140],
+  ["smoked-provolone", "Smoked Provolone", "Market Table", "2 Slices", 1.5, 150],
+  ["smoked-salmon", "Smoked Salmon", "Market Table", "Slice", 0.9, 30],
+  ["spanish-chorizo", "Spanish Chorizo", "Market Table", "Ounce", 0.5, 68],
+  ["spinach", "Spinach", "Market Table", "Tong", 0.8, 0],
+  ["sundried-tomatoes", "Sundried Tomatoes", "Market Table", "Spoon", 1.1, 80],
+  ["sunflower-seeds", "Sunflower Seeds", "Market Table", "1 tsp", 0.1, 15],
+  ["tri-bean-salada", "Tri-Bean Salada", "Market Table", "Spoon", 2, 70],
+  ["vine-ripened-tomatoes", "Vine-Ripened Tomatoes", "Market Table", "Slice", 1.9, 10],
+  ["watermelon", "Watermelon", "Market Table", "Wedge", 4, 35],
+  ["alcatra-top-sirloin", "Alcatra - Top Sirloin", "Churrasco", "Slice", 1.6, 120],
+  ["bacon-wrapped-steak", "Bacon Wrapped Steak", "Churrasco", "Piece", 2.2, 180],
+  ["bisteca-de-porco-pork-chop", "Bisteca de Porco - Pork Chop", "Churrasco", "Slice", 1.9, 85],
+  ["bisteca-de-porco-double-bone-in-pork-chop", "Bisteca de Porco - Double Bone-in Pork Chop", "Churrasco", "Slice", 2, 130],
+  ["cordeiro-lamb-t-bone-chop", "Cordeiro - Lamb T-Bone Chop", "Churrasco", "Chop", 2.4, 240],
+  ["cordeiro-lamb-picanha", "Cordeiro - Lamb Picanha", "Churrasco", "Slice", 1.6, 110],
+  ["costela-bovina-beef-ribs", "Costela Bovina - Beef Ribs", "Churrasco", "Slice", 1.6, 210],
+  ["dry-aged-ny-strip-24-oz-shared", "Dry Aged NY Strip - 24 oz (Shared)", "Churrasco", "6 ppl (ea)", 4, 288],
+  ["filet-mignon-beef-tenderloin", "Filet Mignon - Beef Tenderloin", "Churrasco", "Slice", 2, 150],
+  ["fraldina-bottom-sirloin", "Fraldina - Bottom Sirloin", "Churrasco", "Slice", 1.6, 100],
+  ["frango-chicken-breast-chimichurri-marinade", "Frango - Chicken Breast Chimichurri Marinade", "Churrasco", "Slice", 2, 90],
+  ["frango-bacon-wrapped-chicken", "Frango - Bacon Wrapped Chicken", "Churrasco", "Piece", 1.5, 80],
+  ["frango-chicken-legs-chimichurri-marinade", "Frango - Chicken Legs Chimichurri Marinade", "Churrasco", "Leg", 3.2, 170],
+  ["frango-chicken-thigh-chimichurri-marinade", "Frango - Chicken Thigh Chimichurri Marinade", "Churrasco", "Thigh", 3.2, 210],
+  ["linguica-spicy-pork-sausage", "Linguica - Spicy Pork Sausage", "Churrasco", "Piece", 1.8, 120],
+  ["new-york-strip", "New York Strip", "Churrasco", "Slice", 1.7, 59],
+  ["pork-picanha", "Pork Picanha", "Churrasco", "Slice", 1.7, 92],
+  ["picanha-with-garlic", "Picanha with Garlic", "Churrasco", "Slice", 1.7, 130],
+  ["porterhouse-steak", "Porterhouse Steak", "Churrasco", "Slice", 1.5, 105],
+  ["queijo-assado-grilled-cheese", "Queijo Assado (Grilled Cheese)", "Churrasco", "Board", 4.6, 440],
+  ["tomahawk-ancho-32-oz-shared", "Tomahawk Ancho 32 oz (Shared)", "Churrasco", "6 ppl (ea)", 4, 270],
+  ["tomahawk-ancho-32-oz", "Tomahawk Ancho 32 oz", "Churrasco", "Whole", 22, 1620],
+  ["wagyu-ancho-20-oz-shared", "Wagyu Ancho 20 oz (Shared)", "Churrasco", "4 ppl (ea)", 5, 336],
+  ["wagyu-new-york-strip-20-oz", "Wagyu New York Strip 20 oz", "Churrasco", "Whole", 20, 1345],
+  ["black-beans-feijoada", "Black Beans - Feijoada", "Sides", "Serving", 3, 50],
+  ["farofa", "Farofa", "Sides", "Serving", 2, 210],
+  ["fried-banana", "Fried Banana", "Sides", "Each", 3.9, 190],
+  ["garlic-mashed-potatoes", "Garlic Mashed Potatoes", "Sides", "Serving", 3, 80],
+  ["pao-de-queijo-bread", "Pão de Queijo Bread", "Sides", "2 Each", 1.2, 130],
+  ["polenta", "Polenta", "Sides", "Serving", 1.6, 50],
+  ["tomato-mozzarella-soup", "Tomato & Mozzarella Soup", "Sides", "Ladle", 8, 110],
+  ["white-rice", "White Rice", "Sides", "1/2 cup", 2.8, 140],
+  ["chimichurri-sauce", "Chimichurri Sauce", "Sauces", "Spoon", 0.9, 80],
+  ["horseradish-sauce", "Horseradish Sauce", "Sauces", "Spoon", 0.9, 25],
+  ["malagueta-honey", "Malagueta Honey", "Sauces", "Spoon", 1, 90],
+  ["mint-jelly", "Mint Jelly", "Sauces", "Spoon", 0.9, 60],
+  ["mintchurri-sauce", "Mintchurri Sauce", "Sauces", "Spoon", 1, 90],
+  ["ribeye-5oz-est", "Ribeye ~5oz (est.)", "Churrasco", "~5oz portion", 5, 350],
+];
+const OZ_TO_G = 28.35;
+const SHEET_INDEX = {};
+POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
+  SHEET_INDEX['poke:'+id] = { name, label:'Poke House', baseG:oz*OZ_TO_G, proBaseG:oz*OZ_TO_G, macros:{cal,pro,carb,fat,satfat,fiber} };
+});
+FOGO_SHEET.forEach(([id,name,,portion,oz,cal]) => {
+  SHEET_INDEX['fogo:'+id] = { name, label:'Fogo de Chão', portion, baseG:oz*OZ_TO_G, proBaseG:oz*OZ_TO_G, calOnly:true, macros:{cal} };
+});
+HALAL_SHEET.forEach(([id,name,g,cal,fat,satfat,carb,fiber,pro,proG]) => {
+  SHEET_INDEX['halal:'+id] = { name, label:'Halal Guys', baseG:g, proBaseG:proG||g, roundConservative:true, macros:{cal,pro,carb,fat,satfat,fiber} };
+});
+
+const SHEET_RULES = `
+
+RESTAURANT SHEETS: for exactly three restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, and Fogo de Chão. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
+
+For each component of such a meal that matches a table row, add "sheet":"<id>" to that item, plus its portion:
+- Poke House: "multiple" = number of listed servings (the operator may write 0.5, 1, 1.5, 2...; one protein scoop = 1, a Regular bowl has 2 scoops, a Large has 3), or "grams" if a weight was given.
+- Halal Guys: "grams" always.
+- Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
+Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
+Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
+Fill the macro fields from the table, scaled to the portion. Example item: {"name":"Ahi Tuna","sheet":"poke:ahi-tuna","multiple":2,"cal":244,"pro":39,"carb":0,"fat":4,"satfat":0,"fiber":0}
+A component not in the tables gets no "sheet" field and a normal estimate.
+
+Poke House table, per listed serving (id|name|category|serving oz|cal|fat|satfat|carb|fiber|protein):
+${POKE_SHEET.map(r => 'poke:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}
+
+Halal Guys table, per row grams (id|name|grams|cal|fat|satfat|carb|fiber|protein):
+${HALAL_SHEET.map(r => 'halal:'+r[0]+'|'+r.slice(1,9).join('|')).join('\n')}
+
+Fogo de Chão table, per listed portion (id|name|section|portion|serving oz|cal):
+${FOGO_SHEET.map(r => 'fogo:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`;
+
+function _sheetRound(v) { return Math.round(v * 10) / 10; }
+
+// Overwrites every sheet-tagged item with table arithmetic and recomputes the total from the
+// items. A meal with no valid sheet item is returned untouched. An unknown id or a missing
+// portion leaves that item as the model's estimate and strips the tag.
+function applyRestaurantSheets(d) {
+  if (!d || !Array.isArray(d.items)) return d;
+  let hit = false, conservative = false;
+  const keys = ['cal','pro','carb','fat','satfat','fiber'];
+  const items = d.items.map(it => {
+    if (!it || !it.sheet) return it;
+    const row = SHEET_INDEX[it.sheet];
+    const multiple = Number(it.multiple), grams = Number(it.grams);
+    const useGrams = grams > 0 && Number.isFinite(grams);
+    const useMultiple = !useGrams && !row?.roundConservative && multiple > 0 && Number.isFinite(multiple);
+    if (!row || !(useGrams || useMultiple)) {
+      const { sheet, multiple: _m, grams: _g, ...rest } = it;
+      return rest;
+    }
+    const factor = useGrams ? grams / row.baseG : multiple;
+    const proFactor = useGrams ? grams / row.proBaseG : multiple;
+    const out = { ...it, name: `${row.name} ${useGrams ? Math.round(grams)+'g' : '×'+multiple} [${row.label} sheet${row.calOnly ? ', macros est.' : ''}]` };
+    if (row.calOnly) {
+      // Sheet calories win; the model's macros keep their proportions but are scaled to them.
+      out.cal = row.macros.cal * factor;
+      const implied = 4 * (Number(it.pro) || 0) + 4 * (Number(it.carb) || 0) + 9 * (Number(it.fat) || 0);
+      const scale = implied > 0 ? out.cal / implied : 1;
+      keys.forEach(k => { if (k !== 'cal') out[k] = (Number(it[k]) || 0) * scale; });
+    } else {
+      keys.forEach(k => { out[k] = row.macros[k] * (k === 'pro' ? proFactor : factor); });
+    }
+    hit = true;
+    if (row.roundConservative) conservative = true;
+    return out;
+  });
+  if (!hit) return { ...d, items };
+  const total = {};
+  keys.forEach(k => { total[k] = items.reduce((sum, it) => sum + (Number(it && it[k]) || 0), 0); });
+  // The operator's Halal Guys sheet rounds calories/fat/satfat/carbs up, protein/fiber down.
+  keys.forEach(k => {
+    const v = Math.round(total[k] * 1e6) / 1e6;
+    total[k] = !conservative ? _sheetRound(v) : (k === 'pro' || k === 'fiber') ? Math.floor(v) : Math.ceil(v);
+  });
+  items.forEach(it => { if (it && it.sheet) keys.forEach(k => { it[k] = _sheetRound(it[k]); }); });
+  return { ...d, items, total };
+}
+
+// A judge may only touch non-sheet items. If it dropped or changed a sheet row, keep the draft.
+function reconcileSheetJudge(judged, draft) {
+  const refs = r => (r.items || []).filter(i => i && i.sheet).map(i => `${i.sheet}/${i.multiple ?? ''}/${i.grams ?? ''}`).sort().join();
+  if (refs(judged) !== refs(draft)) return draft;
+  return applyRestaurantSheets(judged);
+}
+
+const PROMPT_SYSTEM = `You are a precise macro estimator. Use realistic restaurant portions. Be precise, not conservative.` + SHEET_RULES;
 
 const PROMPT_INITIAL_TEXT  = `Estimate macros for this meal. Return ONLY a valid JSON object — no markdown, no backticks, no explanation. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}\n\nMeal: `;
 const PROMPT_INITIAL_IMG   = `Look at these meal photos and estimate macros for everything you can see. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}`;
@@ -910,7 +1207,7 @@ async function callOpenAI(messages, key) {
 }
 
 // ── Stage-2 frontier judges (text-only — images NEVER reach these calls) ─────
-const JUDGE_SYSTEM = `You are a nutrition QA judge. You receive a meal description and a draft macro table (JSON) produced by another model. Verify plausibility: realistic portion sizes, per-item macro values, and arithmetic (item macros should sum to the totals; calories should be roughly consistent with 4/4/9 kcal per gram of protein/carbs/fat). Correct anything implausible or inconsistent — otherwise keep values as-is. Return ONLY the corrected JSON object in exactly the same shape — no markdown, no backticks, no explanation.`;
+const JUDGE_SYSTEM = `You are a nutrition QA judge. You receive a meal description and a draft macro table (JSON) produced by another model. Verify plausibility: realistic portion sizes, per-item macro values, and arithmetic (item macros should sum to the totals; calories should be roughly consistent with 4/4/9 kcal per gram of protein/carbs/fat). Correct anything implausible or inconsistent — otherwise keep values as-is. Items with a "sheet" field use published restaurant data: copy them exactly, including sheet, multiple and grams, even if they fail the 4/4/9 check. Return ONLY the corrected JSON object in exactly the same shape — no markdown, no backticks, no explanation.`;
 
 function buildJudgePrompt(data, prose) {
   const meal = document.getElementById('meal').value.trim();
@@ -1152,10 +1449,11 @@ async function runAI(id, userContent, isFollowup) {
     // Stateless per meal-state: sees only meal text + stage-1's JSON (+ prose note on
     // follow-ups) — never images, never conversation history. If the judge fails for
     // ANY reason, show stage-1's result with an "unjudged" marker instead of erroring.
+    finalResult = applyRestaurantSheets(finalResult);
     let judgeFailed = false;
     if (TWO_STAGE && (id === 'claude' || id === 'openai') && finalResult) {
       try {
-        const judgedData = await judgeResult(id, finalResult, isFollowup ? finalProse : '', key);
+        const judgedData = reconcileSheetJudge(await judgeResult(id, finalResult, isFollowup ? finalProse : '', key), finalResult);
         if (!rawResponses[id]) rawResponses[id] = [];
         const lastTurn = (rawResponses[id].slice(-1)[0] || {}).turn || turnNum;
         rawResponses[id].push({ turn: lastTurn, data: judgedData, prose: '', stage: 'judge' });

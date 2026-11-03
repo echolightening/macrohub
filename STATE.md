@@ -13,7 +13,7 @@ Architecture detail: `README.md` §Architecture; setup: `README.md` §Setup.
 
 ## Current status (2026-10-14)
 Code HEAD: `e7ebdc3` (Gate C hardening pass on top of `25dde6a`). Pushed under Bench verdict 2026-10-14
-(`fable-bench:macrohub-hardening`, = Gate B PASS); (c)#7 operator-pending (PAT fine-grained + scoped);
+(`fable-bench:macrohub-hardening`, = Gate B PASS); (c)#7 DONE 2026-11-03 (operator screenshot: fine-grained `mealstorage`, only `macrohub-sync-data`, Contents R/W + Metadata R, no user perms);
 Last Fable review unchanged until #7 confirmed. Follow-ups M2–M4: AGENDA item 51. Pipeline: v1d two-stage EXTRACT→JUDGE (frontier models never see images
 directly in that path; Claude stage-1 extract call effort-tuned), unchanged since `37acccb`.
 
@@ -27,6 +27,27 @@ session state (`results`, `histories`, `rawResponses`) is still cleared by `newM
 settings are in localStorage (`mk_*`), including the sync PAT and passphrase.
 
 ## Progress
+**2026-11-02 — Restaurant sheets (UNCOMMITTED in the working tree, NOT LIVE):** Poke House, The Halal
+Guys and Fogo de Chão use published tables instead of model estimates, only when the restaurant is named or branded.
+`// ── Restaurant sheets` in `index.html` holds `POKE_SHEET`, `HALAL_SHEET` and `SHEET_RULES` (appended to
+`PROMPT_SYSTEM`). Models return `sheet` + `multiple`/`grams`; `applyRestaurantSheets()` in `runAI` overwrites
+macros and totals, and `reconcileSheetJudge()` rejects judge changes. Outside LOCKED regions (a)–(e).
+Halal follows the operator's `halal guys.xlsx`: Small-platter rows, logo row for all but protein, protein
+from the non-logo row, calories/fat/satfat/carbs rounded up, protein/fiber down. The site does not define
+the logo. Sauces and toppings were added from the same official table (not in the sheet); sides, desserts
+and drinks fall back to estimates (the official wings/dessert rows look wrong). Poke Ahi Tuna and Salmon
+macros contradict their printed calories, so by operator decision (2026-11-02) both rows are NOT as printed:
+everything is 2x the printed value except protein, 0.75x. The xlsx still has the printed numbers.
+Stored items still say `provenance: 'ai-estimated'` because `makeMealRecord` is in LOCKED region (b); the item
+name carries `[... sheet]`. **Fogo de Chão (2026-11-03)** from `Fogo_de_Chao_Nutrition2.xlsx`, calories ONLY
+(Fogo publishes no macros): `FOGO_SHEET` locks calories; each model estimates the other macros, scaled to sum
+to the sheet calories (4/4/9), labelled `macros est.`. Operator chose this over calories-only. Cucumbers use the
+tracker tab's 10 kcal (sheet says 0); the tracker's two `(est.)` rows (Charred Corn, Ribeye ~5oz) are included.
+Prompt is now ~13.5k chars per call. Diff is past the 400-line Gate B threshold: a push needs a Bench review.
+Sheet edits need a matching edit to these constants. Tests:
+`node tools/test_restaurant_sheets.mjs` (expected values from the operator's xlsx files); mocked 4-lane run in
+headless Chrome; real-model tagging checked on Haiku only, not on the four production models.
+
 **2026-10-14 — Gate C hardening pass (local commits after `25dde6a`, awaiting Gate B + deploy verdict):**
 meal_id validated (`/^m_\d+_[a-z0-9]+$/`) at sync ingest and render, History inline handlers replaced with
 delegated `data-*` listeners; every stored/synced/AI value reaching innerHTML escaped or number-coerced;
