@@ -68,5 +68,12 @@ assert.ok(pic.name.includes('macros est.'));
 eq(macros(apply({ items: [f('imported-hearts-of-palm', 1)], total: {} }).total), { cal: 0, fat: 0, satfat: 0, carb: 0, fiber: 0, pro: 0 });
 assert.equal(apply({ items: [{ ...f('alcatra-top-sirloin', 0), grams: 1.6 * 28.35 }], total: {} }).total.cal, 120);
 
-assert.ok(!SHEET_RULES.includes('${') && SHEET_RULES.includes('poke:strawberry-mochi|') && SHEET_RULES.includes('halal:jalapenos|') && SHEET_RULES.includes('fogo:mintchurri-sauce|'));
+// Five Guys guide (Sept 2026): cheeseburger = bun + 2 patties + 2 cheese (984, the guide's ~980), plus regular fries
+const g5 = (id, multiple) => ({ name: id, sheet: 'fiveguys:' + id, multiple, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 1, fiber: 1 });
+eq(macros(apply({ items: [g5('hamburger-bun', 1), g5('hamburger-patty', 2), g5('cheese-1-slice', 2), g5('regular-five-guys-style', 1)], total: {} }).total),
+  { cal: 1937, fat: 95, satfat: 33, carb: 168, fiber: 16, pro: 60 });
+// supplier rows merged conservatively: bacon S 70 cal/5 g protein, D 73/6 -> 73 cal, 5 g protein
+eq(macros(apply({ items: [g5('bacon-2-pieces', 1)], total: {} }).total), { cal: 73, fat: 6, satfat: 2, carb: 0, fiber: 0, pro: 5 });
+
+assert.ok(!SHEET_RULES.includes('${') && SHEET_RULES.includes('poke:strawberry-mochi|') && SHEET_RULES.includes('halal:jalapenos|') && SHEET_RULES.includes('fogo:mintchurri-sauce|') && SHEET_RULES.includes('fiveguys:lemons-1-slice|'));
 console.log('restaurant sheets: all checks passed');

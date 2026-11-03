@@ -51,7 +51,10 @@ raised to 4000 (Bench region-(a) waiver for that literal only). A judge failure 
 view (`stage: 'judge failed: …'`, kept out of prose so the email log and Nourish stay clean). CONFIRMED on the operator's
 phone 2026-11-03 (same bowl, `2fcb11c` live): all four lanes tagged every item and returned exactly 805.8 kcal, Claude
 no longer "unjudged". The 1200→4000 raise coincided with the fix; the cause stays inferred. If "unjudged" recurs,
-read the raw view's reason first. Sheet edits need a matching edit to these constants. Tests:
+read the raw view's reason first. **Five Guys (2026-11-03)** from the official US guide PDF (Sept 2026), full macros, `FIVE_GUYS_SHEET` (73 rows): supplier
+duplicates merged conservatively (max cal/fat/satfat/carb, min fiber/protein); "<1" = 0.5 fat/satfat/carb, 0 fiber/protein;
+second "Mini Five Guys Style" row taken as Mini Cajun; patty calories exceed their macros (302 vs ~217), kept as printed.
+Prompt now ~19.3k chars: Bench says the prompt-size follow-up is DUE before a fifth sheet. Sheet edits need a matching edit to these constants. Tests:
 `node tools/test_restaurant_sheets.mjs` (expected values from the operator's xlsx files); mocked 4-lane run in
 headless Chrome; real-model tagging checked on Haiku only, not on the four production models.
 

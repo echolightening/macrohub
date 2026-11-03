@@ -380,7 +380,7 @@ const AI_CONFIGS = {
 };
 
 // ── Restaurant sheets (operator, 2026-11-02) ────────────────────────────────
-// Published nutrition for three restaurants, used INSTEAD of model estimates. The models only
+// Published nutrition for four restaurants, used INSTEAD of model estimates. The models only
 // identify the item and portion; applyRestaurantSheets() does the arithmetic, so no lane can
 // drift from these numbers and the judge can't "correct" them.
 // Poke House: "Round Rock Poke House Calculator.xlsx" (official guide, values as printed).
@@ -588,6 +588,87 @@ const FOGO_SHEET = [
   ["mintchurri-sauce", "Mintchurri Sauce", "Sauces", "Spoon", 1, 90],
   ["ribeye-5oz-est", "Ribeye ~5oz (est.)", "Churrasco", "~5oz portion", 5, 350],
 ];
+// Five Guys: official US Nutrition & Allergen Guide (September 2026 PDF). Where the guide lists two
+// suppliers for one item, the row keeps the higher cal/fat/satfat/carb and the lower fiber/protein
+// (the operator's conservative pattern). "<1" counts as 0.5 for fat/satfat/carb, 0 for fiber/protein.
+// The second "Mini Five Guys Style" row (178 g, in the Cajun block) is taken as Mini Cajun Style.
+// The guide's patty calories exceed their own fat/protein (302 vs ~217 kcal); kept as printed.
+// [id, name, section, servingGrams, cal, fat, satfat, carb, fiber, pro]
+const FIVE_GUYS_SHEET = [
+  ["bacon-2-pieces", "Bacon (2 pieces)", "Meat", 14, 73, 6, 2, 0, 0, 5],
+  ["bacon-1-piece", "Bacon (1 piece)", "Meat", 7, 36, 3, 1, 0, 0, 3],
+  ["mini-patty", "Mini Patty", "Meat", 35, 163, 9, 4, 0, 0, 9],
+  ["hamburger-patty", "Hamburger Patty", "Meat", 65, 302, 17, 8, 0, 0, 16],
+  ["hot-dog", "Hot Dog", "Meat", 90, 280, 26, 12, 1, 0, 11],
+  ["mini-bun", "Mini Bun", "Bun", 37, 120, 3, 1, 20, 1, 3],
+  ["hamburger-bun", "Hamburger Bun", "Bun", 77, 240, 8, 3, 35, 1, 7],
+  ["hot-dog-buns", "Hot Dog Buns", "Bun", 71, 220, 7, 2, 33, 1, 6],
+  ["mini-five-guys-style", "Mini Five Guys Style", "Fries", 175, 405, 17, 3, 55, 6, 6],
+  ["little-five-guys-style", "Little Five Guys Style", "Fries", 227, 526, 23, 4, 72, 8, 8],
+  ["regular-five-guys-style", "Regular Five Guys Style", "Fries", 411, 953, 41, 7, 131, 15, 15],
+  ["large-five-guys-style", "Large Five Guys Style", "Fries", 567, 1314, 57, 10, 181, 21, 20],
+  ["mini-cajun-style", "Mini Cajun Style", "Fries", 178, 413, 17, 3, 56, 6, 6],
+  ["little-cajun-style", "Little Cajun Style", "Fries", 232, 540, 28, 4, 75, 8, 8],
+  ["regular-cajun-style", "Regular Cajun Style", "Fries", 416, 967, 41, 7, 134, 15, 15],
+  ["large-cajun-style", "Large Cajun Style", "Fries", 572, 1328, 57, 10, 184, 21, 20],
+  ["a-1-sauce", "A.1.® Sauce", "Toppings", 17, 15, 0, 0, 3, 0, 0],
+  ["bbq-sauce", "BBQ Sauce", "Toppings", 28, 49, 0, 0, 15, 0, 0],
+  ["cheese-1-slice", "Cheese (1 slice)", "Toppings", 19, 70, 6, 3.5, 1, 0, 3],
+  ["cheese-1-2-slice", "Cheese (1/2 slice)", "Toppings", 9, 35, 3, 2, 0.5, 0, 2],
+  ["green-peppers", "Green Peppers", "Toppings", 25, 3, 0, 0, 1, 0, 0],
+  ["grilled-mushrooms", "Grilled Mushrooms", "Toppings", 21, 6, 0, 0, 1, 0, 0],
+  ["hot-sauce", "Hot Sauce", "Toppings", 5, 0, 0, 0, 0, 0, 0],
+  ["jalapeno-peppers", "Jalapeño Peppers", "Toppings", 11, 3, 0, 0, 0.5, 0, 0],
+  ["ketchup", "Ketchup", "Toppings", 17, 30, 0, 0, 5, 0, 0],
+  ["lettuce", "Lettuce", "Toppings", 30, 3, 0, 0, 1, 0, 0],
+  ["mayonnaise", "Mayonnaise", "Toppings", 14, 111, 11, 2, 0, 0, 0],
+  ["mustard", "Mustard", "Toppings", 5, 0, 0, 0, 0, 0, 0],
+  ["onions-grilled-onions", "Onions / Grilled Onions", "Toppings", 26, 11, 0, 0, 2, 0, 0],
+  ["pickles", "Pickles", "Toppings", 28, 0, 0, 0, 0, 0, 0],
+  ["relish", "Relish", "Toppings", 15, 16, 0, 0, 4, 0, 0],
+  ["tomatoes", "Tomatoes", "Toppings", 52, 8, 0, 0, 2, 0, 0],
+  ["vanilla-shake-base", "Vanilla Shake Base", "Shake", 315, 524, 25, 16, 65, 0, 10],
+  ["shake-whipped-cream", "Shake Whipped Cream", "Shake", 7, 7, 1.5, 1, 1, 0, 0],
+  ["shake-blackberry-sauce", "Shake Blackberry Sauce", "Shake mix-in", 60, 80, 0, 0, 20, 0, 0],
+  ["shake-bacon-2-pieces", "Shake Bacon (2 pieces)", "Shake mix-in", 14, 70, 6, 2, 0, 0, 5],
+  ["shake-banana-marinade", "Shake Banana Marinade", "Shake mix-in", 120, 174, 0, 0, 43, 2, 0],
+  ["shake-chocolate", "Shake Chocolate", "Shake mix-in", 50, 133, 2, 2, 30, 2, 2],
+  ["shake-coffee", "Shake Coffee", "Shake mix-in", 17, 27, 0.5, 0, 7, 0, 0],
+  ["shake-oreo-creme", "Shake Oreo® Crème", "Shake mix-in", 50, 320, 25, 7, 23, 0, 0],
+  ["shake-oreo-cookie-pieces", "Shake Oreo® Cookie Pieces", "Shake mix-in", 25, 120, 5, 1, 18, 0, 1],
+  ["shake-peanut-butter", "Shake Peanut Butter", "Shake mix-in", 50, 322, 29, 5, 9, 3, 9],
+  ["shake-reeses-peanut-butter-cup", "Shake Reese’s® Peanut Butter Cup", "Shake mix-in", 28, 150, 8, 3, 15, 1, 3],
+  ["shake-salted-caramel", "Shake Salted Caramel", "Shake mix-in", 50, 155, 0.5, 0.5, 37, 0, 0],
+  ["shake-strawberry", "Shake Strawberry", "Shake mix-in", 80, 107, 0.5, 0, 28, 1, 0],
+  ["mini-vanilla-shake-base", "Mini Vanilla Shake Base", "Mini shake", 155, 250, 12, 8, 33, 0, 5],
+  ["mini-shake-whipped-cream", "Mini Shake Whipped Cream", "Mini shake", 4, 4, 0.5, 0, 0, 0, 0],
+  ["mini-shake-blackberry-sauce", "Mini Shake Blackberry Sauce", "Mini shake mix-in", 30, 40, 0, 0, 10, 0, 0],
+  ["mini-shake-bacon-2-pieces", "Mini Shake Bacon (2 pieces)", "Mini shake mix-in", 7, 35, 3, 1, 0, 0, 2],
+  ["mini-shake-banana-marinade", "Mini Shake Banana Marinade", "Mini shake mix-in", 60, 87, 0, 0, 21, 1, 0],
+  ["mini-shake-chocolate", "Mini Shake Chocolate", "Mini shake mix-in", 25, 66, 1, 1, 15, 1, 1],
+  ["mini-shake-coffee", "Mini Shake Coffee", "Mini shake mix-in", 8, 13, 0, 0, 3, 0, 0],
+  ["mini-shake-oreo-creme", "Mini Shake Oreo® Crème", "Mini shake mix-in", 25, 160, 12, 3, 11, 0, 0],
+  ["mini-shake-oreo-cookie-pieces", "Mini Shake Oreo® Cookie Pieces", "Mini shake mix-in", 12, 60, 2, 0.5, 9, 0, 0],
+  ["mini-shake-peanut-butter", "Mini Shake Peanut Butter", "Mini shake mix-in", 25, 161, 14, 2, 4, 1, 4],
+  ["mini-shake-reeses-peanut-butter-cup", "Mini Shake Reese’s® Peanut Butter Cup", "Mini shake mix-in", 14, 75, 4, 1, 7, 0, 1],
+  ["mini-shake-salted-caramel", "Mini Shake Salted Caramel", "Mini shake mix-in", 25, 77, 0, 0, 18, 0, 0],
+  ["mini-shake-strawberry", "Mini Shake Strawberry", "Mini shake mix-in", 40, 53, 0, 0, 14, 0, 0],
+  ["chocolate-milk", "Chocolate Milk", "Drinks", 245, 150, 2.5, 1.5, 23, 0, 8],
+  ["low-fat-milk", "Low Fat Milk", "Drinks", 213, 90, 2, 1, 10, 0, 7],
+  ["apple-juice", "Apple Juice", "Drinks", 177, 35, 0, 0, 9, 0, 0],
+  ["orange-juice-blend", "Orange Juice Blend", "Drinks", 300, 140, 0, 0, 34, 0, 1],
+  ["cheese-sauce", "Cheese Sauce", "Sauce", 90, 92, 6, 3, 7, 0, 4],
+  ["five-guys-sauce", "Five Guys Sauce", "Sauce", 35, 169, 15, 2.8, 4, 0, 0],
+  ["bulk-peanuts-1oz", "Bulk Peanuts (1oz.)", "Peanuts", 30, 170, 14, 2, 5, 3, 7],
+  ["cajun-peanuts", "Cajun Peanuts", "Peanuts", 30, 170, 14, 2, 5, 3, 7],
+  ["fry-sauce-bulk", "Fry Sauce Bulk", "Other", 28, 80, 6, 2, 6, 0, 0],
+  ["fry-sauce-pc", "Fry Sauce PC", "Other", 35, 100, 9, 2, 5, 0, 0],
+  ["malt-vinegar-1tbs", "Malt Vinegar (1tbs)", "Other", 15, 0, 0, 0, 0, 0, 0],
+  ["eggs-2", "Eggs (2)", "Other", 105, 160, 11, 3.5, 1, 0, 13],
+  ["liquid-butter-flavored-oil", "Liquid Butter Flavored Oil", "Other", 14, 120, 14, 2.5, 0, 0, 0],
+  ["chives-seasoning", "Chives Seasoning", "Other", 1.5, 0, 0, 0, 0, 0, 0],
+  ["lemons-1-slice", "Lemons (1 slice)", "Other", 10, 3, 0, 0, 0.5, 0, 0],
+];
 const OZ_TO_G = 28.35;
 const SHEET_INDEX = {};
 POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
@@ -596,17 +677,21 @@ POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
 FOGO_SHEET.forEach(([id,name,,portion,oz,cal]) => {
   SHEET_INDEX['fogo:'+id] = { name, label:'Fogo de Chão', portion, baseG:oz*OZ_TO_G, proBaseG:oz*OZ_TO_G, calOnly:true, macros:{cal} };
 });
+FIVE_GUYS_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
+  SHEET_INDEX['fiveguys:'+id] = { name, label:'Five Guys', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
+});
 HALAL_SHEET.forEach(([id,name,g,cal,fat,satfat,carb,fiber,pro,proG]) => {
   SHEET_INDEX['halal:'+id] = { name, label:'Halal Guys', baseG:g, proBaseG:proG||g, roundConservative:true, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
 
 const SHEET_RULES = `
 
-RESTAURANT SHEETS: for exactly three restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, and Fogo de Chão. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
+RESTAURANT SHEETS: for exactly four restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, and Five Guys. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
 
 For each component of such a meal that matches a table row, add "sheet":"<id>" to that item, plus its portion:
 - Poke House: "multiple" = number of listed servings (the operator may write 0.5, 1, 1.5, 2...; one protein scoop = 1, a Regular bowl has 2 scoops, a Large has 3), or "grams" if a weight was given.
 - Halal Guys: "grams" always.
+- Five Guys: "multiple" = number of the listed servings (2 hamburger patties = 2; a regular fries order = 1 of "Regular Five Guys Style"), or "grams" if a weight was given. List each component separately: a Hamburger is 1 Hamburger Bun + 2 Hamburger Patties, a Little Hamburger 1 bun + 1 patty, a cheeseburger adds 1 Cheese (1 slice) per patty, a bacon burger (any size) adds 1 Bacon (2 pieces), a hot dog is Hot Dog + Hot Dog Buns, a shake is its base + whipped cream + each mix-in. Toppings are one serving each unless stated.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
 Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
 Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
@@ -618,6 +703,9 @@ ${POKE_SHEET.map(r => 'poke:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}
 
 Halal Guys table, per row grams (id|name|grams|cal|fat|satfat|carb|fiber|protein):
 ${HALAL_SHEET.map(r => 'halal:'+r[0]+'|'+r.slice(1,9).join('|')).join('\n')}
+
+Five Guys table, per listed serving (id|name|section|serving g|cal|fat|satfat|carb|fiber|protein):
+${FIVE_GUYS_SHEET.map(r => 'fiveguys:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}
 
 Fogo de Chão table, per listed portion (id|name|section|portion|serving oz|cal):
 ${FOGO_SHEET.map(r => 'fogo:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`;
