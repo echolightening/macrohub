@@ -2648,10 +2648,12 @@ if (getKey('sync-repo') && getKey('sync-pat')) syncNow();
 // 2026-12-10: some iPhones report the side safe-area inset only after the page resumes, so the first
 // layout ignores it. Re-setting the viewport meta asks WebKit to re-evaluate env(safe-area-inset-*).
 (function(){
+  var m=document.querySelector('meta[name="viewport"]'); if(!m) return;
+  var base=m.getAttribute('content'), pending=false; // captured once (Bench note: rAF pauses while hidden)
   function refreshSafeArea(){
-    var m=document.querySelector('meta[name="viewport"]'); if(!m) return;
-    var c=m.getAttribute('content'); m.setAttribute('content', c + ', shrink-to-fit=no');
-    requestAnimationFrame(function(){ m.setAttribute('content', c); });
+    if(pending) return; pending=true;
+    m.setAttribute('content', base + ', shrink-to-fit=no');
+    requestAnimationFrame(function(){ m.setAttribute('content', base); pending=false; });
   }
   window.addEventListener('load', function(){ setTimeout(refreshSafeArea, 250); setTimeout(refreshSafeArea, 1200); });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) refreshSafeArea(); });
