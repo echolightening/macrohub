@@ -21,11 +21,14 @@
   --r: 12px; --rs: 8px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --font-mono: ui-monospace, 'SF Mono', 'Courier New', monospace;
   --font-serif: ui-serif, Georgia, serif;
 }
-html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-mono); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-.app { min-height: 100vh; padding: calc(var(--safe-top) + 20px) 18px calc(var(--safe-bottom) + 40px); max-width: 480px; margin: 0 auto; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-mono); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; }
+/* 2026-12-10: honor left/right safe areas (side status strip / case-adjusted edges on newer iPhones) and use dynamic viewport height. */
+.app { min-height: 100vh; min-height: 100dvh; padding: calc(var(--safe-top) + 20px) calc(var(--safe-right) + 18px) calc(var(--safe-bottom) + 40px) calc(var(--safe-left) + 18px); max-width: calc(480px + var(--safe-left) + var(--safe-right)); margin: 0 auto; box-sizing: border-box; }
 
 header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 24px; padding-top: 8px; }
 header h1 { font-family: var(--font-serif); font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
@@ -60,7 +63,7 @@ textarea::placeholder { color: var(--dim); }
 
 /* Photo grid */
 .photo-row { margin-top: 10px; }
-.photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.photo-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin-bottom: 8px; }
 .photo-thumb-wrap { position: relative; aspect-ratio: 1; border-radius: var(--rs); overflow: hidden; }
 .photo-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-thumb-remove {
@@ -89,14 +92,14 @@ textarea::placeholder { color: var(--dim); }
 
 /* AI cards */
 .section { margin-top: 24px; }
-.ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ai-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; transition: border-color 0.3s; min-height: 150px; }
+.ai-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.ai-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; transition: border-color 0.3s; min-height: 150px; min-width: 0; overflow: hidden; }
 .ai-card.loading { border-color: var(--border2); }
 .ai-card.done    { border-color: var(--border2); }
 .ai-card.error   { border-color: rgba(255,80,80,0.3); }
-.ai-card-header  { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ai-card-header  { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-width: 0; }
 .ai-dot  { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.ai-name { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+.ai-name { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
 .dot-claude { background: var(--claude); } .name-claude { color: var(--claude); }
 .dot-openai { background: var(--openai); } .name-openai { color: var(--openai); }
 .dot-gemini { background: var(--gemini); } .name-gemini { color: var(--gemini); }
@@ -146,8 +149,8 @@ textarea::placeholder { color: var(--dim); }
 /* 5m */
 .fivem-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; margin-top: 10px; display: none; }
 .fivem-section.visible { display: block; }
-.fivem-grid      { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; margin-top: 12px; }
-.fivem-plus-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 10px; }
+.fivem-grid      { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+.fivem-plus-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
 .stat-block { text-align: center; }
 .stat-block .stat-n { font-size: 18px; font-weight: 500; color: var(--accent); font-family: var(--font-serif); }
 .stat-block .stat-n.stat-warn { color: var(--warn); }
