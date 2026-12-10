@@ -283,7 +283,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
         <div class="ai-content" id="content-claude"><span class="waiting">—</span></div>
       </div>
       <div class="ai-card" id="card-openai">
-        <div class="ai-card-header"><div class="ai-dot dot-openai"></div><span class="ai-name name-openai">GPT-5.5</span><span class="ai-model" id="model-openai"></span><button class="ai-copy-btn" id="copy-openai" onclick="copyAiResult('openai')" style="display:none;" title="copy for Nourish">⧉</button><div class="spinner" id="spin-openai" style="display:none;"></div></div>
+        <div class="ai-card-header"><div class="ai-dot dot-openai"></div><span class="ai-name name-openai">GPT-6.2</span><span class="ai-model" id="model-openai"></span><button class="ai-copy-btn" id="copy-openai" onclick="copyAiResult('openai')" style="display:none;" title="copy for Nourish">⧉</button><div class="spinner" id="spin-openai" style="display:none;"></div></div>
         <div class="ai-content" id="content-openai"><span class="waiting">—</span></div>
       </div>
       <div class="ai-card" id="card-gemini">
@@ -373,10 +373,10 @@ const TWO_STAGE = PIPELINE_MODE === 'two-stage';
 // `model` is the single source of truth for the muted model-ID label shown on the
 // mini-cards and full-table headers — future model swaps update the UI automatically.
 const AI_CONFIGS = {
-  claude: { label:'Claude',  color:'#d4956a', model: TWO_STAGE ? 'sonnet-5→fable-5' : 'fable-5' },
-  openai: { label:'GPT-5.5', color:'#74c99a', model: TWO_STAGE ? 'gpt-4o→gpt-5.5' : 'gpt-5.5' },
-  gemini: { label:'Gemini', color:'#7eb8f7', model:'gemini-3.5-flash' },
-  grok:   { label:'Grok',   color:'#c4b5f7', model:'grok-4.3' },
+  claude: { label:'Claude',  color:'#d4956a', model: TWO_STAGE ? 'sonnet-5→fable-5.2' : 'fable-5.2' },
+  openai: { label:'GPT-6.2', color:'#74c99a', model: TWO_STAGE ? 'gpt-4o→gpt-6.2-astra' : 'gpt-6.2-astra' },
+  gemini: { label:'Gemini', color:'#7eb8f7', model:'gemini-4-carbon' },
+  grok:   { label:'Grok',   color:'#c4b5f7', model:'grok-4.7' },
 };
 
 // ── Restaurant sheets (operator, 2026-11-02) ────────────────────────────────
@@ -1254,7 +1254,7 @@ async function callClaude(messages, key) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-06-01'},
-    body:JSON.stringify({model:'claude-fable-5',max_tokens:1500,system:PROMPT_SYSTEM,messages,fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
+    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:1500,system:PROMPT_SYSTEM,messages,fallbacks:[{model:'claude-opus-5-5'}],output_config:{effort:'low'}})
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(`Claude ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
@@ -1287,7 +1287,7 @@ async function callOpenAI(messages, key) {
   const r = await fetch('https://api.openai.com/v1/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'gpt-5.5',max_completion_tokens:16000,reasoning_effort:'low',messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
+    body:JSON.stringify({model:'gpt-6.2-astra',max_completion_tokens:16000,reasoning_effort:'low',messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
   });
   const d = await r.json(); if (d.error) throw new Error(d.error.message);
   const choice = d.choices?.[0];
@@ -1310,7 +1310,7 @@ async function judgeClaude(data, prose, key) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-06-01'},
-    body:JSON.stringify({model:'claude-fable-5',max_tokens:4000,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
+    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:4000,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-5-5'}],output_config:{effort:'low'}})
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(`Claude judge ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
@@ -1324,7 +1324,7 @@ async function judgeOpenAI(data, prose, key) {
   const r = await fetch('https://api.openai.com/v1/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'gpt-5.5',max_completion_tokens:16000,reasoning_effort:'low',messages:[{role:'system',content:JUDGE_SYSTEM},{role:'user',content:buildJudgePrompt(data, prose)}]})
+    body:JSON.stringify({model:'gpt-6.2-astra',max_completion_tokens:16000,reasoning_effort:'low',messages:[{role:'system',content:JUDGE_SYSTEM},{role:'user',content:buildJudgePrompt(data, prose)}]})
   });
   const d = await r.json(); if (d.error) throw new Error(d.error.message);
   const choice = d.choices?.[0];
@@ -1359,7 +1359,7 @@ function toGeminiContents(messages) {
 }
 async function callGemini(messages, key) {
   const contents = toGeminiContents(messages);
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${key}`, {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:generateContent?key=${key}`, {
     method:'POST', headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
       contents,
@@ -1373,11 +1373,11 @@ async function callGemini(messages, key) {
 
 // Grok
 async function callGrok(messages, key, hasImages) {
-  const model = 'grok-4.3'; // handles both text and vision natively
+  const model = 'grok-4.7'; // handles both text and vision natively
   const r = await fetch('https://api.x.ai/v1/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model,max_tokens:1500,messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
+    body:JSON.stringify({model,max_tokens:8000,messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
   });
   const d = await r.json(); if (d.error) throw new Error(d.error.message||JSON.stringify(d.error));
   return d.choices[0].message.content;

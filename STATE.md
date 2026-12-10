@@ -27,6 +27,8 @@ session state (`results`, `histories`, `rawResponses`) is still cleared by `newM
 settings are in localStorage (`mk_*`), including the sync PAT and passphrase.
 
 ## Progress
+**2026-12-10 — Model update (local branch `model-update-2026-12-10`, NOT pushed, awaiting Bench review: touches LOCKED region (a) call/judge sites):** Claude `claude-fable-5`→`claude-fable-5-2` (fallback `claude-opus-4-8`→`claude-opus-5-5`); OpenAI `gpt-5.5`→`gpt-6.2-astra` (lane + judge; label GPT-6.2); Gemini `gemini-3.5-flash`→`gemini-4-carbon`; Grok `grok-4.3`→`grok-4.7`, Grok `max_tokens` 1500→8000 (HYPOTHESIS: 4.7 reasons and could exhaust 1500; untested). Unchanged: stage-1 extractors (`claude-sonnet-5`, `gpt-4o`) and the Nourish helper (`claude-sonnet-5`). IDs from public docs 2026-12-10; Google lists `gemini-4-argon` as its top Gemini API model — operator chose Carbon. Verified: sheet tests pass, inline script parses. NOT verified: live API calls (keys only in operator browsers).
+
 **2026-11-02 — Restaurant sheets (committed `dddd3bb`; Bench deploy ADOPT WITH MODS + region-(a) waiver 2026-11-03, `~/local-ai/reviews/runlogs/macrohub-restaurant-sheets.md`; follow-ups 1–3 non-blocking; LIVE 2026-11-03 at `a3ee7ac`, operator push, Pages build success, mocked 4-lane run passed on the live URL):** Poke House, The Halal
 Guys and Fogo de Chão use published tables instead of model estimates, only when the restaurant is named or branded.
 `// ── Restaurant sheets` in `index.html` holds `POKE_SHEET`, `HALAL_SHEET` and `SHEET_RULES` (appended to
