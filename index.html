@@ -1376,11 +1376,17 @@ async function callGrok(messages, key, hasImages) {
   // grok-4.7 always reasons (no off switch); reasoning_effort 'low' shortens the think phase (2026-12-10, operator option 1).
   // UNVERIFIED that grok-4.7 accepts reasoning_effort: if this lane 400s, remove the field (fix forward, no model rollback).
   const model = 'grok-4.7'; // handles both text and vision natively
-  const r = await fetch('https://api.x.ai/v1/chat/completions', {
+  const grokFetch = (extra) => fetch('https://api.x.ai/v1/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model,max_tokens:8000,reasoning_effort:'low',messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
+    body:JSON.stringify({model,max_tokens:8000,...extra,messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
   });
+  let r = await grokFetch({reasoning_effort:'low'});
+  if (r.status === 400 || r.status === 422) {
+    // Bench mod 1 (fable-bench:macrohub-fix-2026-12-10): retry once without reasoning_effort if grok-4.7 rejects it.
+    console.warn('Grok rejected reasoning_effort (HTTP ' + r.status + '); retrying without it');
+    r = await grokFetch({});
+  }
   const d = await r.json(); if (d.error) throw new Error(d.error.message||JSON.stringify(d.error));
   return d.choices[0].message.content;
 }
