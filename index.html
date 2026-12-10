@@ -2660,22 +2660,51 @@ if (getKey('sync-repo') && getKey('sync-pat')) syncNow();
   probe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);';
   document.body.appendChild(probe);
   function insetKey(){ return 'mh_inset_' + screen.width + 'x' + screen.height + (window.innerWidth > window.innerHeight ? 'L' : 'P'); }
-  function applyInsets(){
-    var l = parseFloat(getComputedStyle(probe).paddingLeft) || 0, r = parseFloat(getComputedStyle(probe).paddingRight) || 0;
-    var saved = {l:0, r:0};
-    try { var v = JSON.parse(localStorage.getItem(insetKey()) || 'null'); if (v && isFinite(v.l) && isFinite(v.r)) saved = {l:+v.l, r:+v.r}; } catch(e) {}
-    if (l > saved.l || r > saved.r) {
-      saved = {l: Math.min(Math.max(l, saved.l), 200), r: Math.min(Math.max(r, saved.r), 200)};
-      try { localStorage.setItem(insetKey(), JSON.stringify(saved)); } catch(e) {}
-    }
+  function clampPx(v){ v = +v; return isFinite(v) ? Math.min(Math.max(v, 0), 200) : 0; }
+  function readProbe(){ var cs = getComputedStyle(probe); return {k: insetKey(), l: clampPx(parseFloat(cs.paddingLeft)), r: clampPx(parseFloat(cs.paddingRight))}; }
+  function loadSaved(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || 'null'); if (v) return {l: clampPx(v.l), r: clampPx(v.r)}; } catch(e) {}
+    return {l:0, r:0};
+  }
+  function setVars(saved){
     document.documentElement.style.setProperty('--safe-left-min', saved.l + 'px');
     document.documentElement.style.setProperty('--safe-right-min', saved.r + 'px');
   }
+  // Apply the remembered floor (never writes). Bench mod 2: resize/rotation only ever apply.
+  function applyInsets(){ setVars(loadSaved(insetKey())); }
+  // Persist only when two reads ~300 ms apart agree on orientation key and values (no mid-rotation saves).
+  function confirmAndSave(){
+    var a = readProbe();
+    setTimeout(function(){
+      var b = readProbe();
+      if (a.k !== b.k || a.l !== b.l || a.r !== b.r) { applyInsets(); return; }
+      var saved = loadSaved(b.k);
+      if (b.l > saved.l || b.r > saved.r) {
+        saved = {l: Math.max(b.l, saved.l), r: Math.max(b.r, saved.r)};
+        try { localStorage.setItem(b.k, JSON.stringify(saved)); } catch(e) {}
+      }
+      applyInsets();
+    }, 300);
+  }
+  // Bench mod 1: non-destructive reset — long-press the build label clears only mh_inset_* keys.
+  function resetInsets(){
+    try { for (var n = localStorage.length - 1; n >= 0; n--) { var key = localStorage.key(n); if (key && key.indexOf('mh_inset_') === 0) localStorage.removeItem(key); } } catch(e) {}
+    setVars({l:0, r:0}); confirmAndSave();
+    if (typeof showToast === 'function') showToast('Screen-edge memory reset');
+  }
+  var ver = document.querySelector('.app-version'), pressT = null;
+  if (ver) {
+    var startPress = function(){ clearTimeout(pressT); pressT = setTimeout(resetInsets, 900); };
+    var endPress = function(){ clearTimeout(pressT); };
+    ver.addEventListener('touchstart', startPress, {passive:true}); ver.addEventListener('touchend', endPress); ver.addEventListener('touchmove', endPress, {passive:true});
+    ver.addEventListener('mousedown', startPress); ver.addEventListener('mouseup', endPress); ver.addEventListener('mouseleave', endPress);
+    ver.title = 'long-press to reset screen-edge memory';
+  }
   function refreshSafeArea(){
     applyInsets();
-    if (!m || pending) return; pending=true;
+    if (!m || pending) { confirmAndSave(); return; } pending=true;
     m.setAttribute('content', base + ', shrink-to-fit=no');
-    requestAnimationFrame(function(){ m.setAttribute('content', base); pending=false; setTimeout(applyInsets, 100); });
+    requestAnimationFrame(function(){ m.setAttribute('content', base); pending=false; setTimeout(confirmAndSave, 100); });
   }
   function soon(){ refreshSafeArea(); setTimeout(refreshSafeArea, 300); setTimeout(refreshSafeArea, 1200); }
   applyInsets();
