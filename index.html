@@ -359,7 +359,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-10g</div>
+  <div class="app-version">MacroHub build 2026-12-10h</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -1262,7 +1262,7 @@ async function callClaude(messages, key) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-06-01'},
-    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:1500,system:PROMPT_SYSTEM,messages,fallbacks:[{model:'claude-opus-5-5'}],output_config:{effort:'low'}})
+    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:1500,system:PROMPT_SYSTEM,messages,fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(`Claude ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
@@ -1317,7 +1317,7 @@ async function judgeClaude(data, prose, key) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-06-01'},
-    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:4000,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-5-5'}],output_config:{effort:'low'}})
+    body:JSON.stringify({model:'claude-fable-5-2',max_tokens:4000,system:JUDGE_SYSTEM,messages:[{role:'user',content:buildJudgePrompt(data, prose)}],fallbacks:[{model:'claude-opus-4-8'}],output_config:{effort:'low'}})
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(`Claude judge ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
