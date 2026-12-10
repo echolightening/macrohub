@@ -1239,12 +1239,13 @@ async function callClaude(messages, key) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
       headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:1500,system:PROMPT_SYSTEM,messages,thinking:{type:'disabled'}})
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:1500,system:PROMPT_SYSTEM,messages,thinking:{type:'between_tools'}})
     });
     const d = await r.json();
     if (!r.ok || d.error) throw new Error(`Claude ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
     if (d.stop_reason === 'refusal') throw new Error('Claude declined this request');
-    // Sonnet 5 runs adaptive thinking by default — thinking blocks appear in content,
+    // Sonnet 5.5 rejects thinking:{type:'disabled'} (400); 'between_tools' is its thinking-off mode
+    // (no other thinking fields; effort must be high or below — default high). Blocks may still appear in content,
     // so always filter for the text block rather than assuming content[0].
     const textBlock = (d.content || []).find(b => b.type === 'text');
     if (!textBlock) throw new Error(`Claude returned no text (stop_reason: ${d.stop_reason || 'unknown'})`);
@@ -1372,11 +1373,13 @@ async function callGemini(messages, key) {
 
 // Grok
 async function callGrok(messages, key, hasImages) {
+  // grok-4.7 always reasons (no off switch); reasoning_effort 'low' shortens the think phase (2026-12-10, operator option 1).
+  // UNVERIFIED that grok-4.7 accepts reasoning_effort: if this lane 400s, remove the field (fix forward, no model rollback).
   const model = 'grok-4.7'; // handles both text and vision natively
   const r = await fetch('https://api.x.ai/v1/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model,max_tokens:8000,messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
+    body:JSON.stringify({model,max_tokens:8000,reasoning_effort:'low',messages:[{role:'system',content:PROMPT_SYSTEM},...messages]})
   });
   const d = await r.json(); if (d.error) throw new Error(d.error.message||JSON.stringify(d.error));
   return d.choices[0].message.content;
@@ -1869,7 +1872,7 @@ Write the Nourish diary entry now:`;
       body: JSON.stringify({
         model: 'claude-sonnet-5-5',
         max_tokens: 800,
-        thinking: { type: 'disabled' },
+        thinking: { type: 'between_tools' },
         messages: [{ role: 'user', content: dataPrompt }]
       })
     });
