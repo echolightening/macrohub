@@ -359,7 +359,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-10i</div>
+  <div class="app-version">MacroHub build 2026-12-10j</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -676,6 +676,40 @@ const FIVE_GUYS_SHEET = [
   ["chives-seasoning", "Chives Seasoning", "Other", 1.5, 0, 0, 0, 0, 0, 0],
   ["lemons-1-slice", "Lemons (1 slice)", "Other", 10, 3, 0, 0, 0.5, 0, 0],
 ];
+// Chipotle: official US nutrition facts (chipotle.com US Nutrition Facts paper menu, chart OCT-2024-US-CK; source PDF kept
+// outside this public repo at ~/Projects/health-research/meals/ref/chipotle-nutrition.pdf),
+// adult entrée portions), operator 2026-12-10. Grams = listed oz x 28.35; fl oz x 29.57.
+// "<1" counts as 0 for fiber (as Five Guys). Each-items (tortillas) have no gram base: portion = "multiple" only.
+// Queso side/large and guacamole large are the same per gram as the listed rows. Drinks omitted (estimate).
+// [id, name, section, servingGrams|null, cal, fat, satfat, carb, fiber, pro]
+const CHIPOTLE_SHEET = [
+  ["flour-tortilla-burrito", "Flour Tortilla (burrito, 1 each)", "Tortilla", null, 320, 9, 0.5, 50, 3, 8],
+  ["flour-tortilla-taco", "Flour Tortilla (taco, 1 each)", "Tortilla", null, 80, 2.5, 0, 13, 0, 2],
+  ["crispy-corn-tortilla", "Crispy Corn Tortilla (1 each)", "Tortilla", null, 70, 3, 0, 10, 1, 1],
+  ["brown-rice", "Cilantro-Lime Brown Rice", "Rice", 113.4, 210, 6, 0, 36, 2, 4],
+  ["white-rice", "Cilantro-Lime White Rice", "Rice", 113.4, 210, 4, 1, 40, 1, 4],
+  ["black-beans", "Black Beans", "Beans", 113.4, 130, 1.5, 0, 22, 7, 8],
+  ["pinto-beans", "Pinto Beans", "Beans", 113.4, 130, 1.5, 0, 21, 8, 8],
+  ["fajita-vegetables", "Fajita Vegetables", "Veg", 56.7, 20, 0, 0, 5, 1, 1],
+  ["chicken", "Chicken", "Protein", 113.4, 180, 7, 3, 0, 0, 32],
+  ["steak", "Steak", "Protein", 113.4, 150, 6, 2.5, 1, 1, 21],
+  ["barbacoa", "Barbacoa", "Protein", 113.4, 170, 7, 2.5, 2, 1, 24],
+  ["carnitas", "Carnitas", "Protein", 113.4, 210, 12, 7, 0, 0, 23],
+  ["sofritas", "Sofritas", "Protein", 113.4, 150, 10, 1.5, 9, 3, 8],
+  ["fresh-tomato-salsa", "Fresh Tomato Salsa", "Salsa", 113.4, 25, 0, 0, 4, 1, 0],
+  ["roasted-chili-corn-salsa", "Roasted Chili-Corn Salsa", "Salsa", 113.4, 80, 1.5, 0, 16, 3, 3],
+  ["tomatillo-green-chili-salsa", "Tomatillo-Green Chili Salsa (2 fl oz)", "Salsa", 59.1, 15, 0, 0, 4, 0, 0],
+  ["tomatillo-red-chili-salsa", "Tomatillo-Red Chili Salsa (2 fl oz)", "Salsa", 59.1, 30, 0, 0, 4, 1, 0],
+  ["cheese", "Cheese", "Topping", 28.35, 110, 8, 5, 1, 0, 6],
+  ["sour-cream", "Sour Cream", "Topping", 56.7, 110, 9, 7, 2, 0, 2],
+  ["guacamole", "Guacamole", "Topping", 113.4, 230, 22, 3.5, 8, 6, 2],
+  ["queso-blanco", "Queso Blanco", "Topping", 56.7, 120, 9, 6, 4, 0, 5],
+  ["supergreens-salad-mix", "Supergreens Salad Mix", "Veg", 85.05, 15, 0, 0, 3, 2, 1],
+  ["romaine-lettuce", "Romaine Lettuce", "Veg", 28.35, 5, 0, 0, 1, 1, 0],
+  ["chips", "Chips", "Side", 113.4, 540, 25, 3.5, 73, 7, 7],
+  ["chipotle-honey-vinaigrette", "Chipotle-Honey Vinaigrette (2 fl oz)", "Dressing", 59.1, 220, 16, 2.5, 18, 1, 1],
+];
+
 const OZ_TO_G = 28.35;
 const SHEET_INDEX = {};
 POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
@@ -687,35 +721,53 @@ FOGO_SHEET.forEach(([id,name,,portion,oz,cal]) => {
 FIVE_GUYS_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
   SHEET_INDEX['fiveguys:'+id] = { name, label:'Five Guys', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
+CHIPOTLE_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
+  SHEET_INDEX['chipotle:'+id] = { name, label:'Chipotle', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
+});
 HALAL_SHEET.forEach(([id,name,g,cal,fat,satfat,carb,fiber,pro,proG]) => {
   SHEET_INDEX['halal:'+id] = { name, label:'Halal Guys', baseG:g, proBaseG:proG||g, roundConservative:true, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
 
-const SHEET_RULES = `
+const SHEET_RULES_HEAD = `
 
-RESTAURANT SHEETS: for exactly four restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, and Five Guys. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
+RESTAURANT SHEETS: for exactly five restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, Five Guys, and Chipotle Mexican Grill. Only the tables for restaurants named in this meal may be included below. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
 
 For each component of such a meal that matches a table row, add "sheet":"<id>" to that item, plus its portion:
 - Poke House: "multiple" = number of listed servings (the operator may write 0.5, 1, 1.5, 2...; one protein scoop = 1, a Regular bowl has 2 scoops, a Large has 3), or "grams" if a weight was given.
 - Halal Guys: "grams" always.
 - Five Guys: "multiple" = number of the listed servings (2 hamburger patties = 2; a regular fries order = 1 of "Regular Five Guys Style"), or "grams" if a weight was given. List each component separately: a Hamburger is 1 Hamburger Bun + 2 Hamburger Patties, a Little Hamburger 1 bun + 1 patty, a cheeseburger adds 1 Cheese (1 slice) per patty, a bacon burger (any size) adds 1 Bacon (2 pieces), a hot dog is Hot Dog + Hot Dog Buns, a shake is its base + whipped cream + each mix-in. Toppings are one serving each unless stated.
+- Chipotle (the restaurant, Chipotle Mexican Grill): "chipotle" as a flavor or ingredient (chipotle mayo, chipotle chicken sandwich, chipotle sauce at another place) is NOT the restaurant; use this table only when the meal is clearly from Chipotle. Portions: "grams" when a weight is given (1 oz = 28.35 g; 1 fl oz = 29.57 g), otherwise "multiple" = number of listed servings (a standard entrée scoop of a protein, rice, beans or guacamole is 1 serving; one salsa cup is 2 fl oz = 1). Tortillas are always "multiple" (a burrito = 1 Flour Tortilla (burrito); 3 tacos = 3 taco tortillas). A bowl has no tortilla.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
 Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
 Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
 Fill the macro fields from the table, scaled to the portion. Example item: {"name":"Ahi Tuna","sheet":"poke:ahi-tuna","multiple":2,"cal":244,"pro":39,"carb":0,"fat":4,"satfat":0,"fiber":0}
-A component not in the tables gets no "sheet" field and a normal estimate.
-
-Poke House table, per listed serving (id|name|category|serving oz|cal|fat|satfat|carb|fiber|protein):
-${POKE_SHEET.map(r => 'poke:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}
-
-Halal Guys table, per row grams (id|name|grams|cal|fat|satfat|carb|fiber|protein):
-${HALAL_SHEET.map(r => 'halal:'+r[0]+'|'+r.slice(1,9).join('|')).join('\n')}
-
-Five Guys table, per listed serving (id|name|section|serving g|cal|fat|satfat|carb|fiber|protein):
-${FIVE_GUYS_SHEET.map(r => 'fiveguys:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}
-
-Fogo de Chão table, per listed portion (id|name|section|portion|serving oz|cal):
-${FOGO_SHEET.map(r => 'fogo:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`;
+A component not in the tables gets no "sheet" field and a normal estimate.`;
+const SHEET_TABLES = {
+  poke: `Poke House table, per listed serving (id|name|category|serving oz|cal|fat|satfat|carb|fiber|protein):
+${POKE_SHEET.map(r => 'poke:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
+  halal: `Halal Guys table, per row grams (id|name|grams|cal|fat|satfat|carb|fiber|protein):
+${HALAL_SHEET.map(r => 'halal:'+r[0]+'|'+r.slice(1,9).join('|')).join('\n')}`,
+  fiveguys: `Five Guys table, per listed serving (id|name|section|serving g|cal|fat|satfat|carb|fiber|protein):
+${FIVE_GUYS_SHEET.map(r => 'fiveguys:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
+  fogo: `Fogo de Chão table, per listed portion (id|name|section|portion|serving oz|cal):
+${FOGO_SHEET.map(r => 'fogo:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
+  chipotle: `Chipotle table, per listed serving (id|name|section|serving g (empty = per each)|cal|fat|satfat|carb|fiber|protein):
+${CHIPOTLE_SHEET.map(r => 'chipotle:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
+};
+// Which restaurants a meal names (2026-12-10, Bench prompt-size follow-up): only those tables are sent.
+const SHEET_DETECT = {
+  poke: /poke\s*house/i, halal: /halal\s*guys/i, fiveguys: /\b(five|5)\s*guys\b/i,
+  fogo: /\bfogo\b/i, chipotle: /\bchip(otle|olte)\b/i,
+};
+// text names a restaurant -> its table(s); no text at all (photo-only) -> every table (branding may be in a photo);
+// text that names none -> rules header only, no tables.
+function sheetRulesFor(text, hasPhotos) {
+  const t = String(text || '').trim();
+  const keys = !t && hasPhotos ? Object.keys(SHEET_TABLES) : Object.keys(SHEET_DETECT).filter(k => SHEET_DETECT[k].test(t));
+  if (!keys.length) return `\n\nRESTAURANT SHEETS: none apply to this meal. Do not add "sheet" fields; estimate normally.`;
+  return SHEET_RULES_HEAD + '\n\n' + keys.map(k => SHEET_TABLES[k]).join('\n\n');
+}
+const SHEET_RULES = sheetRulesFor('', true); // all tables (tests; photo-only meals)
 
 function _sheetRound(v) { return Math.round(v * 10) / 10; }
 
@@ -730,7 +782,7 @@ function applyRestaurantSheets(d) {
     if (!it || !it.sheet) return it;
     const row = SHEET_INDEX[it.sheet];
     const multiple = Number(it.multiple), grams = Number(it.grams);
-    const useGrams = grams > 0 && Number.isFinite(grams);
+    const useGrams = grams > 0 && Number.isFinite(grams) && row?.baseG > 0;
     const useMultiple = !useGrams && !row?.roundConservative && multiple > 0 && Number.isFinite(multiple);
     if (!row || !(useGrams || useMultiple)) {
       const { sheet, multiple: _m, grams: _g, ...rest } = it;
@@ -771,7 +823,10 @@ function reconcileSheetJudge(judged, draft) {
   return applyRestaurantSheets(judged);
 }
 
-const PROMPT_SYSTEM = `You are a precise macro estimator. Use realistic restaurant portions. Be precise, not conservative.` + SHEET_RULES;
+const PROMPT_BASE = `You are a precise macro estimator. Use realistic restaurant portions. Be precise, not conservative.`;
+// Rebuilt per meal in runAll()/sendFollowup() so only the named restaurants' tables are sent.
+let PROMPT_SYSTEM = PROMPT_BASE + SHEET_RULES;
+let _runMealText = '';
 
 const SHEET_SHAPE_NOTE = ` Items matched to a restaurant sheet ALSO carry "sheet" and "multiple" or "grams", exactly as the system rules say; never drop them.`;
 
@@ -1607,6 +1662,8 @@ async function runAll() {
   document.getElementById('run-btn').disabled = true;
   document.getElementById('followup-section').style.display = 'none';
 
+  _runMealText = meal; // snapshot for follow-ups (Bench note)
+  PROMPT_SYSTEM = PROMPT_BASE + sheetRulesFor(meal, hasPhotos);
   const activeIds = Object.keys(AI_CONFIGS).filter(id=>getKey(id));
   await Promise.allSettled(activeIds.map(id => runAI(id, null, false)));
 
@@ -1673,6 +1730,9 @@ async function sendFollowup() {
   followupPhotos = [];
   renderFollowupPhotoGrid();
 
+  // A follow-up may name a restaurant the first message did not: widen the tables, never narrow them.
+  const mealText = (_runMealText || '').trim();
+  PROMPT_SYSTEM = PROMPT_BASE + (mealText ? sheetRulesFor(mealText + ' ' + text, true) : sheetRulesFor('', photos.length > 0) );
   const activeIds = Object.keys(AI_CONFIGS).filter(id=>getKey(id));
   await Promise.allSettled(activeIds.map(id => runAI(id, {text, photos: photoSnapshot}, true)));
 

@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const start = html.indexOf('// ── Restaurant sheets');
-const end = html.indexOf('const PROMPT_SYSTEM');
+const end = html.indexOf('const PROMPT_BASE');
 assert.ok(start > 0 && end > start);
 const ctx = {};
-vm.runInNewContext(html.slice(start, end) + '\nObject.assign(this,{applyRestaurantSheets,reconcileSheetJudge,SHEET_INDEX,SHEET_RULES});', ctx);
-const { applyRestaurantSheets: apply, reconcileSheetJudge: rec, SHEET_RULES } = ctx;
+vm.runInNewContext(html.slice(start, end) + '\nObject.assign(this,{applyRestaurantSheets,reconcileSheetJudge,SHEET_INDEX,SHEET_RULES,sheetRulesFor});', ctx);
+const { applyRestaurantSheets: apply, reconcileSheetJudge: rec, SHEET_RULES, sheetRulesFor } = ctx;
 const eq = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 const macros = ({ cal, fat, satfat, carb, fiber, pro }) => ({ cal, fat, satfat, carb, fiber, pro });
 
@@ -75,5 +75,25 @@ eq(macros(apply({ items: [g5('hamburger-bun', 1), g5('hamburger-patty', 2), g5('
 // supplier rows merged conservatively: bacon S 70 cal/5 g protein, D 73/6 -> 73 cal, 5 g protein
 eq(macros(apply({ items: [g5('bacon-2-pieces', 1)], total: {} }).total), { cal: 73, fat: 6, satfat: 2, carb: 0, fiber: 0, pro: 5 });
 
-assert.ok(!SHEET_RULES.includes('${') && SHEET_RULES.includes('poke:strawberry-mochi|') && SHEET_RULES.includes('halal:jalapenos|') && SHEET_RULES.includes('fogo:mintchurri-sauce|') && SHEET_RULES.includes('fiveguys:lemons-1-slice|'));
+// Chipotle US nutrition facts (OCT-2024-US-CK), operator meal 2026-12-10: 300 g chicken, 150 g guacamole,
+// 150 g brown rice, 50 g black beans, 4 fl oz green salsa (as 2 servings) — hand-computed from the PDF.
+const c = (id, o) => ({ name: id, sheet: 'chipotle:' + id, ...o, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 1, fiber: 1 });
+eq(macros(apply({ items: [c('chicken', { grams: 300 }), c('guacamole', { grams: 150 }), c('brown-rice', { grams: 150 }),
+  c('black-beans', { grams: 50 }), c('tomatillo-green-chili-salsa', { multiple: 2 })], total: {} }).total),
+  { cal: 1145.5, fat: 56.2, satfat: 12.6, carb: 75.9, fiber: 13.7, pro: 96.1 });
+// 4 fl oz given as grams gives the same salsa numbers; a tortilla ignores grams (no gram base) and keeps the estimate
+assert.equal(apply({ items: [c('tomatillo-green-chili-salsa', { grams: 4 * 29.57 })], total: {} }).total.cal, 30);
+assert.equal(apply({ items: [c('flour-tortilla-burrito', { multiple: 1 })], total: {} }).total.cal, 320);
+assert.ok(!('sheet' in apply({ items: [{ ...c('flour-tortilla-burrito', { grams: 110 }), cal: 300 }], total: {} }).items[0]));
+
+// only the named restaurants' tables are sent; photo-only meals get all; unnamed text gets none
+const rules = sheetRulesFor('Chipotle bowl: chicken, rice', false);
+assert.ok(rules.includes('chipotle:chicken|') && !rules.includes('poke:white-rice|') && !rules.includes('halal:chicken|') && !rules.includes('fiveguys:hamburger-patty|') && !rules.includes('fogo:picanha'));
+assert.ok(!sheetRulesFor('2 eggs and toast', true).includes('chipotle:chicken|'));
+assert.ok(sheetRulesFor('', true).includes('poke:white-rice|') && sheetRulesFor('', true).includes('chipotle:chicken|'));
+assert.ok(sheetRulesFor('Halal Guys platter and Five Guys fries', false).includes('halal:chicken|') && sheetRulesFor('Halal Guys platter and Five Guys fries', false).includes('fiveguys:hamburger-patty|'));
+assert.ok(sheetRulesFor('Chipotle bowl', false).length < SHEET_RULES.length / 2);
+assert.ok(sheetRulesFor('chipolte bowl', false).includes('chipotle:chicken|') && !sheetRulesFor('turkey sandwich', true).includes('RESTAURANT SHEETS: for exactly'));
+
+assert.ok(!SHEET_RULES.includes('${') && SHEET_RULES.includes('poke:strawberry-mochi|') && SHEET_RULES.includes('halal:jalapenos|') && SHEET_RULES.includes('fogo:mintchurri-sauce|') && SHEET_RULES.includes('fiveguys:lemons-1-slice|') && SHEET_RULES.includes('chipotle:chipotle-honey-vinaigrette|'));
 console.log('restaurant sheets: all checks passed');
