@@ -96,4 +96,13 @@ assert.ok(sheetRulesFor('Chipotle bowl', false).length < SHEET_RULES.length / 2)
 assert.ok(sheetRulesFor('chipolte bowl', false).includes('chipotle:chicken|') && !sheetRulesFor('turkey sandwich', true).includes('RESTAURANT SHEETS: for exactly'));
 
 assert.ok(!SHEET_RULES.includes('${') && SHEET_RULES.includes('poke:strawberry-mochi|') && SHEET_RULES.includes('halal:jalapenos|') && SHEET_RULES.includes('fogo:mintchurri-sauce|') && SHEET_RULES.includes('fiveguys:lemons-1-slice|') && SHEET_RULES.includes('chipotle:chipotle-honey-vinaigrette|'));
+
+// Subway U.S. Nutrition Information Oct 2026 (BREADS & INGREDIENTS), operator meal 2026-12-16:
+// 6" Hearty Multigrain + double Sweet Onion Teriyaki chicken + spinach, tomatoes, cucumbers.
+const sw = (id, multiple) => ({ name: id, sheet: 'subway:' + id, multiple, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 1, fiber: 1 });
+const sub = { items: [sw('hearty-multigrain-6', 1), sw('chicken-teriyaki', 2), sw('spinach', 1), sw('tomatoes', 1), sw('cucumbers', 1)], total: { cal: 1 } };
+eq(macros(apply(sub).total), { cal: 425, fat: 7, satfat: 2, carb: 56, fiber: 3, pro: 41 });
+const srules = sheetRulesFor('Subway 6 inch multigrain double chicken teriyaki', false);
+assert.ok(srules.includes('subway:chicken-teriyaki|') && srules.includes('ALWAYS build the order from its components') && !srules.includes('chipotle:chicken|'));
+assert.ok(!srules.includes('${') && srules.includes('6" serving'));
 console.log('restaurant sheets: all checks passed');

@@ -361,7 +361,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-14b</div>
+  <div class="app-version">MacroHub build 2026-12-16a</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -712,6 +712,74 @@ const CHIPOTLE_SHEET = [
   ["chipotle-honey-vinaigrette", "Chipotle-Honey Vinaigrette (2 fl oz)", "Dressing", 59.1, 220, 16, 2.5, 18, 1, 1],
 ];
 
+// Subway: official U.S. Nutrition Information, October 2026 (operator PDF us-nutrition-en-3.pdf, 2026-12-16; kept outside
+// this public repo at ~/Projects/health-research/meals/ref/subway-nutrition.pdf). BREADS & INGREDIENTS section ONLY: the
+// operator wants every Subway order built from components, never from a whole-sandwich row, so those rows are omitted.
+// Per 6" serving; footlong = double everything; wrap = double protein (sheet note). "<1" counts as 0. Zero-calorie
+// seasonings omitted. [id, name, section, servingGrams, cal, fat, satfat, carb, fiber, pro]
+const SUBWAY_SHEET = [
+  ["artisan-italian-6", "6\" Artisan Italian Bread", "Bread", 71, 210, 2, 1, 39, 1, 8],
+  ["hearty-multigrain-6", "6\" Hearty Multigrain Bread", "Bread", 71, 200, 3, 0, 36, 3, 9],
+  ["italian-herbs-cheese-6", "6\" Italian Herbs & Cheese Bread", "Bread", 82, 250, 5, 2, 42, 2, 10],
+  ["jalapeno-cheddar-6", "6\" Jalapeño Cheddar Bread", "Bread", 82, 240, 5, 2, 39, 2, 9],
+  ["artisan-flatbread-6", "6\" Artisan Flatbread", "Bread", 78, 220, 4, 1, 39, 1, 6],
+  ["wrap-12", "12\" Wrap", "Bread", 102, 300, 8, 1, 50, 2, 8],
+  ["wrap-pocket-9", "9\" Wrap (Pocket)", "Bread", 52, 150, 3, 1, 26, 0, 4],
+  ["mini-artisan-italian", "Mini Artisan Italian Bread", "Bread", 57, 160, 2, 0, 30, 1, 6],
+  ["mini-hearty-multigrain", "Mini Hearty Multigrain Bread", "Bread", 47, 130, 2, 0, 24, 2, 6],
+  ["baja-chipotle", "Baja Chipotle", "Sauce", 14, 70, 7, 1, 1, 0, 0],
+  ["bbq-sauce", "BBQ Sauce", "Sauce", 14, 25, 0, 0, 6, 0, 0],
+  ["buffalo-sauce", "Frank's RedHot Buffalo Sauce", "Sauce", 14, 0, 0, 0, 1, 0, 0],
+  ["giardiniera", "Giardiniera", "Sauce", 28, 80, 9, 2, 1, 0, 0],
+  ["honey-mustard", "Honey Mustard", "Sauce", 14, 60, 5, 1, 3, 0, 0],
+  ["hot-honey", "Hot Honey Sauce", "Sauce", 14, 30, 0, 0, 8, 0, 0],
+  ["mayonnaise", "Mayonnaise", "Sauce", 14, 100, 11, 2, 0, 0, 0],
+  ["yellow-mustard", "Mustard, Yellow", "Sauce", 14, 10, 1, 0, 1, 0, 0],
+  ["olive-oil-blend", "Olive Oil Blend", "Sauce", 5, 45, 5, 0, 0, 0, 0],
+  ["olive-oil-vinegar", "Olive Oil Blend & Vinegar", "Sauce", 9, 45, 5, 0, 0, 0, 0],
+  ["mvp-parmesan-vinaigrette", "MVP Parmesan Vinaigrette", "Sauce", 14, 60, 6, 1, 1, 0, 0],
+  ["peppercorn-ranch", "Peppercorn Ranch", "Sauce", 14, 80, 8, 2, 1, 0, 0],
+  ["red-wine-vinegar", "Red Wine Vinegar", "Sauce", 4, 0, 0, 0, 0, 0, 0],
+  ["roasted-garlic-aioli", "Roasted Garlic Aioli", "Sauce", 14, 80, 9, 2, 1, 0, 0],
+  ["sweet-onion-teriyaki-sauce", "Sweet Onion Teriyaki (sauce)", "Sauce", 14, 30, 0, 0, 7, 0, 0],
+  ["avocado-sliced", "Avocado, Sliced", "Veg", 28, 45, 4, 1, 2, 2, 1],
+  ["avocado-smashed", "Avocado, Smashed", "Veg", 35, 70, 6, 1, 3, 2, 1],
+  ["banana-peppers", "Banana Peppers (3 rings)", "Veg", 4, 0, 0, 0, 0, 0, 0],
+  ["cucumbers", "Cucumbers (3 slices)", "Veg", 14, 0, 0, 0, 1, 0, 0],
+  ["green-chiles", "Green Chiles", "Veg", 14, 5, 0, 0, 1, 0, 0],
+  ["green-peppers", "Green Peppers (3 strips)", "Veg", 7, 0, 0, 0, 0, 0, 0],
+  ["jalapenos", "Jalapeno Peppers (3 rings)", "Veg", 4, 0, 0, 0, 0, 0, 0],
+  ["lettuce", "Lettuce", "Veg", 21, 0, 0, 0, 0, 0, 0],
+  ["black-olives", "Olives, Black (3 rings)", "Veg", 3, 0, 0, 0, 0, 0, 0],
+  ["onions", "Onions", "Veg", 7, 0, 0, 0, 1, 0, 0],
+  ["pickles", "Pickles, Crinkle (3 chips)", "Veg", 12, 0, 0, 0, 0, 0, 0],
+  ["spinach", "Spinach, Baby", "Veg", 7, 0, 0, 0, 0, 0, 0],
+  ["tomatoes", "Tomatoes (3 wheels)", "Veg", 35, 5, 0, 0, 1, 0, 0],
+  ["american-cheese", "American Cheese", "Cheese", 23, 80, 7, 5, 1, 0, 4],
+  ["monterey-cheddar", "Monterey Cheddar, Shredded", "Cheese", 28, 110, 9, 5, 1, 0, 7],
+  ["parmesan", "Parmesan Grated", "Cheese", 1, 5, 0, 0, 0, 0, 0],
+  ["pepperjack", "Pepperjack", "Cheese", 28, 100, 8, 5, 1, 0, 5],
+  ["provolone", "Provolone", "Cheese", 25, 90, 7, 4, 1, 0, 6],
+  ["all-american-club-meats", "All-American Club Meats (Ham, Turkey, Bacon)", "Protein", 72, 140, 7, 3, 2, 0, 15],
+  ["bacon", "Bacon (2 strips)", "Protein", 15, 80, 6, 3, 1, 0, 5],
+  ["black-forest-ham", "Black Forest Ham", "Protein", 57, 70, 2, 1, 2, 0, 10],
+  ["cold-cut-combo", "Cold Cut Combo Meats", "Protein", 64, 110, 8, 1, 1, 0, 9],
+  ["egg-patty", "Egg Patty", "Protein", 85, 180, 15, 4, 2, 0, 10],
+  ["genoa-salami", "Genoa Salami (3 slices)", "Protein", 18, 70, 6, 3, 1, 0, 3],
+  ["grilled-chicken", "Grilled Chicken", "Protein", 71, 80, 2, 2, 1, 0, 16],
+  ["chicken-teriyaki", "Grilled Chicken, Sweet Onion Teriyaki Glazed", "Protein", 85, 110, 2, 1, 9, 0, 16],
+  ["meatballs", "Meatballs", "Protein", 136, 250, 17, 7, 13, 2, 12],
+  ["oven-roasted-turkey", "Oven-Roasted Turkey", "Protein", 57, 50, 0, 0, 1, 0, 11],
+  ["pastrami", "Pastrami", "Protein", 113, 320, 29, 12, 2, 0, 15],
+  ["pepperoni", "Pepperoni (3 slices)", "Protein", 18, 80, 7, 3, 1, 0, 3],
+  ["roast-beef", "Roast Beef", "Protein", 71, 80, 2, 1, 2, 0, 15],
+  ["rotisserie-chicken", "Rotisserie-Style Chicken", "Protein", 71, 90, 4, 1, 0, 0, 15],
+  ["steak", "Steak (no cheese)", "Protein", 71, 110, 5, 2, 2, 0, 17],
+  ["subway-club-meats", "Subway Club Meats (Turkey, Ham, Roast Beef)", "Protein", 92, 100, 3, 1, 3, 0, 17],
+  ["tuna", "Tuna", "Protein", 74, 250, 23, 2, 0, 0, 12],
+  ["veggie-patty", "Veggie Patty", "Protein", 85, 170, 9, 1, 17, 8, 6],
+];
+
 const OZ_TO_G = 28.35;
 const SHEET_INDEX = {};
 POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
@@ -726,19 +794,23 @@ FIVE_GUYS_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
 CHIPOTLE_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
   SHEET_INDEX['chipotle:'+id] = { name, label:'Chipotle', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
+SUBWAY_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
+  SHEET_INDEX['subway:'+id] = { name, label:'Subway', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
+});
 HALAL_SHEET.forEach(([id,name,g,cal,fat,satfat,carb,fiber,pro,proG]) => {
   SHEET_INDEX['halal:'+id] = { name, label:'Halal Guys', baseG:g, proBaseG:proG||g, roundConservative:true, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
 
 const SHEET_RULES_HEAD = `
 
-RESTAURANT SHEETS: for exactly five restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, Five Guys, and Chipotle Mexican Grill. Only the tables for restaurants named in this meal may be included below. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
+RESTAURANT SHEETS: for exactly six restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, Five Guys, Chipotle Mexican Grill, and Subway. Only the tables for restaurants named in this meal may be included below. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
 
 For each component of such a meal that matches a table row, add "sheet":"<id>" to that item, plus its portion:
 - Poke House: "multiple" = number of listed servings (the operator may write 0.5, 1, 1.5, 2...; one protein scoop = 1, a Regular bowl has 2 scoops, a Large has 3), or "grams" if a weight was given.
 - Halal Guys: "grams" always.
 - Five Guys: "multiple" = number of the listed servings (2 hamburger patties = 2; a regular fries order = 1 of "Regular Five Guys Style"), or "grams" if a weight was given. List each component separately: a Hamburger is 1 Hamburger Bun + 2 Hamburger Patties, a Little Hamburger 1 bun + 1 patty, a cheeseburger adds 1 Cheese (1 slice) per patty, a bacon burger (any size) adds 1 Bacon (2 pieces), a hot dog is Hot Dog + Hot Dog Buns, a shake is its base + whipped cream + each mix-in. Toppings are one serving each unless stated.
 - Chipotle (the restaurant, Chipotle Mexican Grill): "chipotle" as a flavor or ingredient (chipotle mayo, chipotle chicken sandwich, chipotle sauce at another place) is NOT the restaurant; use this table only when the meal is clearly from Chipotle. Portions: "grams" when a weight is given (1 oz = 28.35 g; 1 fl oz = 29.57 g), otherwise "multiple" = number of listed servings (a standard entrée scoop of a protein, rice, beans or guacamole is 1 serving; one salsa cup is 2 fl oz = 1). Tortillas are always "multiple" (a burrito = 1 Flour Tortilla (burrito); 3 tacos = 3 taco tortillas). A bowl has no tortilla.
+- Subway: ALWAYS build the order from its components (bread, each protein, each cheese, each vegetable, each sauce), one item per component; the table has no whole-sandwich rows and you must not use whole-sandwich or menu-item figures. Portions are "multiple" of the listed 6\" serving: double meat on a 6\" = 2 of that protein; a footlong doubles every component (bread 2, each protein 2, each cheese 2, each vegetable 2, each sauce 2); a 12\" wrap = 1 wrap plus 2 of each protein; a salad has no bread and its dressing is 2 of the sauce. Vegetables and sauces named are 1 serving each unless stated. Use "grams" only if a weight was given.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
 Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
 Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
@@ -753,13 +825,15 @@ ${HALAL_SHEET.map(r => 'halal:'+r[0]+'|'+r.slice(1,9).join('|')).join('\n')}`,
 ${FIVE_GUYS_SHEET.map(r => 'fiveguys:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
   fogo: `Fogo de Chão table, per listed portion (id|name|section|portion|serving oz|cal):
 ${FOGO_SHEET.map(r => 'fogo:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
+  subway: `Subway table, per listed 6" serving (id|name|section|serving g|cal|fat|satfat|carb|fiber|protein):
+${SUBWAY_SHEET.map(r => 'subway:'+r[0]+'|'+r.slice(1).join('|')).join('\n')}`,
   chipotle: `Chipotle table, per listed serving (id|name|section|serving g (empty = per each)|cal|fat|satfat|carb|fiber|protein):
 ${CHIPOTLE_SHEET.map(r => 'chipotle:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
 };
 // Which restaurants a meal names (2026-12-10, Bench prompt-size follow-up): only those tables are sent.
 const SHEET_DETECT = {
   poke: /poke\s*house/i, halal: /halal\s*guys/i, fiveguys: /\b(five|5)\s*guys\b/i,
-  fogo: /\bfogo\b/i, chipotle: /\bchip(otle|olte)\b/i,
+  fogo: /\bfogo\b/i, chipotle: /\bchip(otle|olte)\b/i, subway: /\bsubway\b/i,
 };
 // text names a restaurant -> its table(s); no text at all (photo-only) -> every table (branding may be in a photo);
 // text that names none -> rules header only, no tables.
