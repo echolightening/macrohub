@@ -8,8 +8,8 @@ const start = html.indexOf('// ── Restaurant sheets');
 const end = html.indexOf('const PROMPT_BASE');
 assert.ok(start > 0 && end > start);
 const ctx = {};
-vm.runInNewContext(html.slice(start, end) + '\nObject.assign(this,{applyRestaurantSheets,reconcileSheetJudge,SHEET_INDEX,SHEET_RULES,sheetRulesFor});', ctx);
-const { applyRestaurantSheets: apply, reconcileSheetJudge: rec, SHEET_RULES, sheetRulesFor } = ctx;
+vm.runInNewContext(html.slice(start, end) + '\nObject.assign(this,{SHEET_INDEX_ALL:()=>SHEET_INDEX,applyRestaurantSheets,reconcileSheetJudge,SHEET_INDEX,SHEET_RULES,sheetRulesFor});', ctx);
+const { SHEET_INDEX_ALL, applyRestaurantSheets: apply, reconcileSheetJudge: rec, SHEET_RULES, sheetRulesFor } = ctx;
 const eq = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 const macros = ({ cal, fat, satfat, carb, fiber, pro }) => ({ cal, fat, satfat, carb, fiber, pro });
 
@@ -104,5 +104,8 @@ const sub = { items: [sw('hearty-multigrain-6', 1), sw('chicken-teriyaki', 2), s
 eq(macros(apply(sub).total), { cal: 425, fat: 7, satfat: 2, carb: 56, fiber: 3, pro: 41 });
 const srules = sheetRulesFor('Subway 6 inch multigrain double chicken teriyaki', false);
 assert.ok(srules.includes('subway:chicken-teriyaki|') && srules.includes('ALWAYS build the order from its components') && !srules.includes('chipotle:chicken|'));
-assert.ok(!srules.includes('${') && srules.includes('6" serving'));
+assert.ok(!srules.includes('${') && srules.includes('6" serving') && srules.includes('double meat on a footlong or 12" wrap = 4'));
+const both = sheetRulesFor('Subway footlong with Baja Chipotle sauce', false);
+assert.ok(both.includes('subway:baja-chipotle|') && both.includes('is NOT the restaurant'));
+assert.equal(Object.keys(SHEET_INDEX_ALL()).filter(k => k.startsWith('subway:')).length, 60);
 console.log('restaurant sheets: all checks passed');
