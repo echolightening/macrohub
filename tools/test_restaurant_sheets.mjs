@@ -119,5 +119,9 @@ assert.equal(apply({ items: [h('chicken', 200)], total: {} }).total.pro, 38);
 // judge changing protein_grams is rejected
 const dj = { items: [hp('chicken', 200, 192)], total: {} };
 assert.deepEqual(rec({ items: [hp('chicken', 200, 150)], total: {} }, dj), dj);
-assert.ok(SHEET_RULES.includes('protein_grams'));
+assert.ok(SHEET_RULES.includes('protein_grams') && SHEET_RULES.indexOf('protein_grams') > SHEET_RULES.indexOf('use the listed serving') && SHEET_RULES.includes('means HOT SAUCE'));
+// ignored when implausible, on multiple-based rows, and stripped on invalid items
+assert.equal(apply({ items: [hp('chicken', 200, 20)], total: {} }).total.pro, 38);
+assert.equal(apply({ items: [{ ...m('shrimp', 1), protein_grams: 50 }], total: {} }).total.cal, apply({ items: [m('shrimp', 1)], total: {} }).total.cal);
+assert.ok(!('protein_grams' in apply({ items: [{ name: 'X', sheet: 'halal:nope', grams: 100, protein_grams: 90, cal: 9 }], total: {} }).items[0]));
 console.log('restaurant sheets: all checks passed');
