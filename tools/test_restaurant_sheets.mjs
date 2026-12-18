@@ -108,4 +108,16 @@ assert.ok(!srules.includes('${') && srules.includes('6" serving') && srules.incl
 const both = sheetRulesFor('Subway footlong with Baja Chipotle sauce', false);
 assert.ok(both.includes('subway:baja-chipotle|') && both.includes('is NOT the restaurant'));
 assert.equal(Object.keys(SHEET_INDEX_ALL()).filter(k => k.startsWith('subway:')).length, 60);
+// Operator Excel method, 2026-12-18: second weight for protein+fiber (protein_grams). Halal Guys meal:
+// gyro 125/123, chicken 200/192, rice 150/140, tomatoes 80/76, 4 hot sauce packets (sheet row 7 g each).
+const hp = (id, grams, pg) => ({ ...h(id, grams), protein_grams: pg });
+const pf = apply({ items: [hp('beef-gyro', 125, 123), hp('chicken', 200, 192), hp('rice', 150, 140), hp('tomatoes', 80, 76), h('hot-sauce', 28)], total: {} });
+eq(macros(pf.total), { cal: 1119, fat: 35, satfat: 13, carb: 91, fiber: 5, pro: 58 });
+assert.ok(pf.items[1].name.includes('P/fiber 192g'));
+// without protein_grams, protein falls back to grams (old behaviour)
+assert.equal(apply({ items: [h('chicken', 200)], total: {} }).total.pro, 38);
+// judge changing protein_grams is rejected
+const dj = { items: [hp('chicken', 200, 192)], total: {} };
+assert.deepEqual(rec({ items: [hp('chicken', 200, 150)], total: {} }, dj), dj);
+assert.ok(SHEET_RULES.includes('protein_grams'));
 console.log('restaurant sheets: all checks passed');

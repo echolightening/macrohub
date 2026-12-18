@@ -361,7 +361,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-16a</div>
+  <div class="app-version">MacroHub build 2026-12-18a</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -812,7 +812,7 @@ For each component of such a meal that matches a table row, add "sheet":"<id>" t
 - Chipotle (the restaurant, Chipotle Mexican Grill): "chipotle" as a flavor or ingredient (chipotle mayo, chipotle chicken sandwich, chipotle sauce at another place) is NOT the restaurant; use this table only when the meal is clearly from Chipotle. Portions: "grams" when a weight is given (1 oz = 28.35 g; 1 fl oz = 29.57 g), otherwise "multiple" = number of listed servings (a standard entrée scoop of a protein, rice, beans or guacamole is 1 serving; one salsa cup is 2 fl oz = 1). Tortillas are always "multiple" (a burrito = 1 Flour Tortilla (burrito); 3 tacos = 3 taco tortillas). A bowl has no tortilla.
 - Subway: ALWAYS build the order from its components (bread, each protein, each cheese, each vegetable, each sauce), one item per component; the table has no whole-sandwich rows and you must not use whole-sandwich or menu-item figures. Portions are "multiple" of the listed 6\" serving: double meat on a 6\" = 2 of that protein; a footlong doubles every component (bread 2, each protein 2, each cheese 2, each vegetable 2, each sauce 2); a 12\" wrap = 1 wrap plus 2 of each protein; double meat on a footlong or 12\" wrap = 4 of that protein; a salad has no bread and its dressing is 2 of the sauce. Vegetables and sauces named are 1 serving each unless stated. The chicken-teriyaki row is already glazed: add the Sweet Onion Teriyaki sauce row only if extra sauce is stated. Use "grams" only if a weight was given.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
-Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
+Use the portion the operator states (1 oz = 28.35 g). If the operator gives a SECOND, separate weight for protein and fiber (e.g. "for protein and fiber use 123 g gyro"), put the first weight in "grams" and add "protein_grams":<second weight> to that item; the app scores protein and fiber from it. "Sauce" with no type at Halal Guys is ambiguous: use hot sauce only if they say hot sauce, otherwise state the assumption in the item name. If none is stated, estimate it from the photos. If there are no photos, use the listed serving.
 Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
 Fill the macro fields from the table, scaled to the portion. Example item: {"name":"Ahi Tuna","sheet":"poke:ahi-tuna","multiple":2,"cal":244,"pro":39,"carb":0,"fat":4,"satfat":0,"fiber":0}
 A component not in the tables gets no "sheet" field and a normal estimate.`;
@@ -861,12 +861,16 @@ function applyRestaurantSheets(d) {
     const useGrams = grams > 0 && Number.isFinite(grams) && row?.baseG > 0;
     const useMultiple = !useGrams && !row?.roundConservative && multiple > 0 && Number.isFinite(multiple);
     if (!row || !(useGrams || useMultiple)) {
-      const { sheet, multiple: _m, grams: _g, ...rest } = it;
+      const { sheet, multiple: _m, grams: _g, protein_grams: _pg, ...rest } = it;
       return rest;
     }
     const factor = useGrams ? grams / row.baseG : multiple;
-    const proFactor = useGrams ? grams / row.proBaseG : multiple;
-    const out = { ...it, name: `${row.name} ${useGrams ? Math.round(grams)+'g' : '×'+multiple} [${row.label} sheet${row.calOnly ? ', macros est.' : ''}]` };
+    // Operator's Excel method (2026-12-18): an optional second weight scores protein and fiber only.
+    const pfg = Number(it.protein_grams);
+    const usePF = useGrams && !row.calOnly && pfg > 0 && Number.isFinite(pfg);
+    const proFactor = usePF ? pfg / row.proBaseG : useGrams ? grams / row.proBaseG : multiple;
+    const fiberFactor = usePF ? pfg / row.baseG : factor;
+    const out = { ...it, name: `${row.name} ${useGrams ? Math.round(grams)+'g' : '×'+multiple}${usePF ? ` (P/fiber ${Math.round(pfg)}g)` : ''} [${row.label} sheet${row.calOnly ? ', macros est.' : ''}]` };
     if (row.calOnly) {
       // Sheet calories win; the model's macros keep their proportions but are scaled to them.
       out.cal = row.macros.cal * factor;
@@ -874,7 +878,7 @@ function applyRestaurantSheets(d) {
       const scale = implied > 0 ? out.cal / implied : 1;
       keys.forEach(k => { if (k !== 'cal') out[k] = (Number(it[k]) || 0) * scale; });
     } else {
-      keys.forEach(k => { out[k] = row.macros[k] * (k === 'pro' ? proFactor : factor); });
+      keys.forEach(k => { out[k] = row.macros[k] * (k === 'pro' ? proFactor : k === 'fiber' ? fiberFactor : factor); });
     }
     hit = true;
     if (row.roundConservative) conservative = true;
@@ -894,7 +898,7 @@ function applyRestaurantSheets(d) {
 
 // A judge may only touch non-sheet items. If it dropped or changed a sheet row, keep the draft.
 function reconcileSheetJudge(judged, draft) {
-  const refs = r => (r.items || []).filter(i => i && i.sheet).map(i => `${i.sheet}/${i.multiple ?? ''}/${i.grams ?? ''}`).sort().join();
+  const refs = r => (r.items || []).filter(i => i && i.sheet).map(i => `${i.sheet}/${i.multiple ?? ''}/${i.grams ?? ''}/${i.protein_grams ?? ''}`).sort().join();
   if (refs(judged) !== refs(draft)) return draft;
   return applyRestaurantSheets(judged);
 }
@@ -904,7 +908,7 @@ const PROMPT_BASE = `You are a precise macro estimator. Use realistic restaurant
 let PROMPT_SYSTEM = PROMPT_BASE + SHEET_RULES;
 let _runMealText = '';
 
-const SHEET_SHAPE_NOTE = ` Items matched to a restaurant sheet ALSO carry "sheet" and "multiple" or "grams", exactly as the system rules say; never drop them.`;
+const SHEET_SHAPE_NOTE = ` Items matched to a restaurant sheet ALSO carry "sheet" and "multiple" or "grams" (and "protein_grams" when a second protein/fiber weight is given), exactly as the system rules say; never drop them.`;
 
 const PROMPT_INITIAL_TEXT  = `Estimate macros for this meal. Return ONLY a valid JSON object — no markdown, no backticks, no explanation. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}\n\nMeal: `;
 const PROMPT_INITIAL_IMG   = `Look at these meal photos and estimate macros for everything you can see. Return ONLY a valid JSON object — no markdown, no backticks. Shape: {"items":[{"name":"...","cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}],"total":{"cal":0,"pro":0,"carb":0,"fat":0,"satfat":0,"fiber":0}}${SHEET_SHAPE_NOTE}`;
