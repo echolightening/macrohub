@@ -361,7 +361,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-20a</div>
+  <div class="app-version">MacroHub build 2026-12-20b</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -389,7 +389,7 @@ const AI_CONFIGS = {
 };
 
 // ── Restaurant sheets (operator, 2026-11-02) ────────────────────────────────
-// Published nutrition for nine restaurants, used INSTEAD of model estimates. The models only
+// Published nutrition for twelve restaurants, used INSTEAD of model estimates. The models only
 // identify the item and portion; applyRestaurantSheets() does the arithmetic, so no lane can
 // drift from these numbers and the judge can't "correct" them.
 // Poke House: "Round Rock Poke House Calculator.xlsx" (official guide, values as printed).
@@ -1417,6 +1417,262 @@ const ROSATIS_SHEET = [
   ["extra-american-cheese", "American Cheese", "Extra", null, 140, 10, 7, 4, 0, 6],
 ];
 
+// Dave's Hot Chicken: official Nutrition Information chart, revised 3/16/26 (store.daveshotchicken.com, DHC-Nutrition-Chart_FOODS.pdf).
+// The operator's own PDF was an unofficial fan site with two conflicting sets of numbers, so it is not used. Food only: the official
+// chart has no shakes, slushers or drinks. The contents of combos #1-#5 are not on the chart; they are inferred from weights and calories.
+// [id, name, section, servingGrams|null, cal, fat, satfat, carb, fiber, pro]
+const DAVES_SHEET = [
+  ["1-2-tenders-fries-no-spice-lite-mild", "Dave's #1 (2 tenders + fries), no spice/lite mild", "Combo", 553, 1230, 58, 10, 119, 3, 56],
+  ["1-2-tenders-fries-mild-to-reaper", "Dave's #1 (2 tenders + fries), mild to reaper", "Combo", 570, 1350, 71, 12, 115, 3, 56],
+  ["2-2-sliders-fries-no-spice-lite-mild", "Dave's #2 (2 sliders + fries), no spice/lite mild", "Combo", 660, 1500, 75, 13, 143, 3, 68],
+  ["2-2-sliders-fries-mild-to-reaper", "Dave's #2 (2 sliders + fries), mild to reaper", "Combo", 677, 1620, 87, 15, 145, 3, 68],
+  ["3-1-tender-1-slider-fries-no-spice-lite-mild", "Dave's #3 (1 tender + 1 slider + fries), no spice/lite mild", "Combo", 609, 1370, 67, 12, 128, 3, 62],
+  ["3-1-tender-1-slider-fries-mild-to-reaper", "Dave's #3 (1 tender + 1 slider + fries), mild to reaper", "Combo", 625, 1490, 79, 14, 130, 3, 62],
+  ["4-1-slider-fries-no-spice-lite-mild", "Dave's #4 (1 slider + fries), no spice/lite mild", "Combo", 437, 1060, 56, 10, 103, 3, 37],
+  ["4-1-slider-fries-mild-to-reaper", "Dave's #4 (1 slider + fries), mild to reaper", "Combo", 445, 1110, 63, 11, 104, 3, 37],
+  ["5-1-tender-fries-no-spice-lite-mild", "Dave's #5 (1 tender + fries), no spice/lite mild", "Combo", 404, 930, 48, 8, 92, 3, 31],
+  ["5-1-tender-fries-mild-to-reaper", "Dave's #5 (1 tender + fries), mild to reaper", "Combo", 412, 990, 54, 9, 93, 3, 31],
+  ["not-chicken-1-2-cauliflower-tenders-fries-no-spice-lite-mild", "Dave's Not Chicken #1 (2 cauliflower tenders + fries), no spice/lite mild", "Combo", 419, 970, 51, 8, 114, 3, 10],
+  ["not-chicken-1-2-cauliflower-tenders-fries-mild-to-reaper", "Dave's Not Chicken #1 (2 cauliflower tenders + fries), mild to reaper", "Combo", 431, 1040, 58, 9, 117, 3, 10],
+  ["not-chicken-2-2-cauliflower-sliders-fries-no-spice-lite-mild", "Dave's Not Chicken #2 (2 cauliflower sliders + fries), no spice/lite mild", "Combo", 526, 1230, 68, 12, 138, 3, 22],
+  ["not-chicken-2-2-cauliflower-sliders-fries-mild-to-reaper", "Dave's Not Chicken #2 (2 cauliflower sliders + fries), mild to reaper", "Combo", 538, 1310, 75, 13, 140, 3, 23],
+  ["not-chicken-3-1-cauliflower-tender-1-cauliflower-slider-fries-no-spice-lite-mild", "Dave's Not Chicken #3 (1 cauliflower tender + 1 cauliflower slider + fries), no spice/lite mild", "Combo", 493, 1100, 60, 10, 127, 3, 16],
+  ["not-chicken-3-1-cauliflower-tender-1-cauliflower-slider-fries-mild-to-reaper", "Dave's Not Chicken #3 (1 cauliflower tender + 1 cauliflower slider + fries), mild to reaper", "Combo", 505, 1180, 67, 11, 129, 3, 16],
+  ["not-chicken-4-1-cauliflower-slider-fries-no-spice-lite-mild", "Dave's Not Chicken #4 (1 cauliflower slider + fries), no spice/lite mild", "Combo", 370, 920, 53, 9, 101, 3, 14],
+  ["not-chicken-4-1-cauliflower-slider-fries-mild-to-reaper", "Dave's Not Chicken #4 (1 cauliflower slider + fries), mild to reaper", "Combo", 376, 960, 56, 10, 102, 3, 14],
+  ["not-chicken-5-1-cauliflower-tender-fries-no-spice-lite-mild", "Dave's Not Chicken #5 (1 cauliflower tender + fries), no spice/lite mild", "Combo", 337, 790, 45, 7, 90, 3, 8],
+  ["not-chicken-5-1-cauliflower-tender-fries-mild-to-reaper", "Dave's Not Chicken #5 (1 cauliflower tender + fries), mild to reaper", "Combo", 343, 830, 48, 8, 91, 3, 8],
+  ["bites-10-pc-no-spice-lite-mild", "Dave's Bites 10 pc, no spice/lite mild", "Food", 299, 650, 35, 6, 39, 0, 41],
+  ["bites-10-pc-mild-to-reaper", "Dave's Bites 10 pc, mild to reaper", "Food", 313, 750, 45, 8, 41, 0, 41],
+  ["bites-10-pc-w-fries-no-spice-lite-mild", "Dave's Bites 10 pc w/Fries, no spice/lite mild", "Food", 469, 1090, 55, 9, 98, 3, 47],
+  ["bites-10-pc-w-fries-mild-to-reaper", "Dave's Bites 10 pc w/Fries, mild to reaper", "Food", 483, 1190, 65, 11, 100, 3, 48],
+  ["bites-hot-box-40-pc-no-spice-lite-mild", "Dave's Bites Hot Box (40 pc), no spice/lite mild", "Food", 1385, 3450, 226, 39, 167, 0, 165],
+  ["bites-hot-box-40-pc-mild-to-reaper", "Dave's Bites Hot Box (40 pc), mild to reaper", "Food", 1440, 3840, 267, 45, 174, 0, 166],
+  ["mac-cheese", "Mac & Cheese", "Food", 215, 290, 16, 8, 25, 1, 14],
+  ["kale-slaw", "Kale Slaw", "Food", 144, 270, 26, 4.5, 8, 3, 2],
+  ["french-fries", "French Fries", "Food", 170, 440, 20, 3, 58, 3, 6],
+  ["cheese-fries", "Cheese Fries", "Food", 190, 450, 20, 3, 60, 3, 7],
+  ["single-slider-no-sides-no-spice-lite-mild", "Single Slider (no sides), no spice/lite mild", "Food", 249, 620, 37, 7, 41, 0, 31],
+  ["single-slider-no-sides-mild-to-reaper", "Single Slider (no sides), mild to reaper", "Food", 257, 680, 43, 8, 42, 0, 31],
+  ["single-tender-no-sides-no-spice-lite-mild", "Single Tender (no sides), no spice/lite mild", "Food", 216, 490, 29, 5, 30, 0, 25],
+  ["single-tender-no-sides-mild-to-reaper", "Single Tender (no sides), mild to reaper", "Food", 224, 550, 35, 6, 31, 0, 25],
+  ["single-not-chicken-slider-no-sides-no-spice-lite-mild", "Single Not Chicken Slider (no sides), no spice/lite mild", "Food", 182, 490, 33, 6, 38, 0, 8],
+  ["single-not-chicken-slider-no-sides-mild-to-reaper", "Single Not Chicken Slider (no sides), mild to reaper", "Food", 188, 520, 37, 6, 40, 0, 8],
+  ["not-chicken-bites-no-sides-no-spice-lite-mild", "Not Chicken Bites (no sides), no spice/lite mild", "Food", 227, 490, 27, 4.5, 53, 0, 8],
+  ["not-chicken-bites-no-sides-mild-to-reaper", "Not Chicken Bites (no sides), mild to reaper", "Food", 242, 590, 37, 6, 55, 0, 8],
+  ["cheese-slice", "Cheese Slice", "Food", 30, 70, 6, 3.5, 1, 0, 3],
+  ["cheese-sauce", "Cheese Sauce", "Sauce", 57, 25, 1, 0, 4, 0, 1],
+  ["top-loaded-fries-not-hot", "Top-Loaded Fries, Not Hot", "Food", 389, 980, 59, 10, 90, 4, 20],
+  ["top-loaded-fries-med-hot-spice", "Top-Loaded Fries, Med/Hot Spice", "Food", 389, 1000, 61, 10, 91, 4, 20],
+  ["top-loaded-fries-small", "Top-Loaded Fries (Small)", "Food", 292, 700, 39, 6, 68, 3, 19],
+  ["top-loaded-fries-regular", "Top-Loaded Fries (Regular)", "Food", 593, 1390, 74, 11, 144, 7, 36],
+  ["top-loaded-fries-large", "Top-Loaded Fries (Large)", "Food", 731, 1630, 88, 14, 158, 7, 51],
+  ["ketchup-packet", "Ketchup Packet", "Sauce", 9, 10, 0, 0, 2, 0, 0],
+  ["mikes-hot-honey-sauce", "Mike's Hot Honey Sauce", "Sauce", 42, 150, 0, 0, 36, 0, 0],
+  ["spicy-bbq-sauce", "Spicy BBQ Sauce", "Sauce", 42, 80, 0, 0, 18, 0, 0],
+  ["buffalo-sauce", "Buffalo Sauce", "Sauce", 42, 30, 3, 0, 1, 0, 0],
+  ["sauce-dipper-cup-1-5-oz", "Dave's Sauce Dipper Cup - 1.5 oz", "Sauce", 42, 290, 30, 5, 3, 0, 0],
+  ["sauce-packet-80-oz", "Dave's Sauce Packet - .80 oz", "Sauce", 22, 150, 16, 2.5, 1, 0, 0],
+  ["large-sauce-cup-4-oz", "Large Dave's Sauce Cup - 4 oz", "Sauce", 113, 760, 80, 13, 7, 0, 0],
+  ["large-side-ranch-cup-4-oz", "Large Side Ranch Cup - 4 oz", "Sauce", 113, 530, 55, 10, 8, 0, 3],
+  ["ranch-dipper-cup-1-5-oz", "Ranch Dipper Cup - 1.5 oz", "Sauce", 42, 200, 21, 4, 3, 0, 0],
+  ["reaper-ranch-dipper-cup-1-5-oz", "Reaper Ranch Dipper Cup - 1.5 oz", "Sauce", 42, 210, 22, 4, 3, 0, 0],
+  ["side-sauce-cup-1-5-oz", "Side Dave's Sauce Cup - 1.5 oz", "Sauce", 39, 270, 28, 4.5, 3, 0, 0],
+  ["side-hot-hot-honey-sauce-1-5-oz", "Side Hot Hot Honey Sauce - 1.5 oz", "Sauce", 39, 140, 0, 0, 34, 0, 0],
+  ["side-spicy-bbq-sauce-1-5-oz", "Side Spicy BBQ Sauce - 1.5 oz", "Sauce", 39, 70, 0, 0, 17, 0, 0],
+  ["side-spicy-buffalo-sauce-1-5-oz", "Side Spicy Buffalo Sauce - 1.5 oz", "Sauce", 39, 25, 2.5, 0, 1, 0, 0],
+  ["top-loaded-buffalo-mac-small", "Top-Loaded Buffalo Mac (Small)", "Food", 321, 900, 70, 13, 49, 2, 20],
+  ["top-loaded-buffalo-mac-regular", "Top-Loaded Buffalo Mac (Regular)", "Food", 614, 1720, 133, 24, 96, 5, 39],
+  ["top-loaded-buffalo-mac-large", "Top-Loaded Buffalo Mac (Large)", "Food", 1068, 2960, 220, 39, 183, 9, 66],
+  ["10-saucy-bites-w-buffalo-sauce", "10 Saucy Bites w/Buffalo Sauce", "Food", 343, 670, 44, 6, 27, 0, 37],
+  ["10-saucy-bites-w-mikes-hot-honey", "10 Saucy Bites w/Mikes Hot Honey", "Food", 368, 920, 40, 6, 98, 0, 37],
+  ["10-saucy-bites-w-spicy-bbq", "10 Saucy Bites w/Spicy BBQ", "Food", 382, 810, 40, 6, 67, 0, 37],
+  ["hot-mozz-1-piece-mild-to-reaper", "Dave's Hot Mozz 1 Piece - mild to reaper", "Hot Mozz", null, 580, 47, 9, 29, 1, 7],
+  ["hot-mozz-1-piece-no-spice-lite-mild", "Dave's Hot Mozz 1 Piece - no spice/lite mild", "Hot Mozz", null, 570, 46, 9, 28, 0, 7],
+  ["hot-mozz-1-piece-no-sides-mild-to-reaper", "Dave's Hot Mozz 1 Piece No Sides - mild to reaper", "Hot Mozz", null, 430, 39, 8, 13, 0, 5],
+  ["hot-mozz-1-piece-no-sides-no-spice-lite-mild", "Dave's Hot Mozz 1 Piece No Sides - no spice/lite mild", "Hot Mozz", null, 420, 38, 8, 12, 0, 5],
+  ["hot-mozz-3-piece-mild-to-reaper", "Dave's Hot Mozz 3 Piece - mild to reaper", "Hot Mozz", null, 1430, 124, 25, 55, 3, 17],
+  ["hot-mozz-3-piece-no-spice-lite-mild", "Dave's Hot Mozz 3 Piece - no spice/lite mild", "Hot Mozz", null, 1410, 123, 25, 52, 2, 17],
+  ["hot-mozz-3-piece-meal-mild-to-reaper", "Dave's Hot Mozz 3 Piece Meal - mild to reaper", "Hot Mozz", null, 1900, 154, 31, 99, 6, 18],
+  ["hot-mozz-3-piece-meal-no-spice-lite-mild", "Dave's Hot Mozz 3 Piece Meal - no spice/lite mild", "Hot Mozz", null, 1890, 154, 31, 96, 5, 17],
+  ["hot-mozz-5-piece-mild-to-reaper", "Dave's Hot Mozz 5 Piece - mild to reaper", "Hot Mozz", null, 2350, 202, 41, 93, 5, 29],
+  ["hot-mozz-5-piece-no-spice-lite-mild", "Dave's Hot Mozz 5 Piece - no spice/lite mild", "Hot Mozz", null, 2330, 201, 41, 88, 4, 29],
+  ["hot-mozz-5-piece-meal-mild-to-reaper", "Dave's Hot Mozz 5 Piece Meal - mild to reaper", "Hot Mozz", null, 2750, 231, 47, 125, 8, 28],
+  ["hot-mozz-5-piece-meal-no-spice-lite-mild", "Dave's Hot Mozz 5 Piece Meal - no spice/lite mild", "Hot Mozz", null, 2730, 231, 47, 120, 6, 27],
+  ["hot-mozz-hot-box-mild-to-reaper", "Dave's Hot Mozz Hot Box - mild to reaper", "Hot Mozz", null, 9510, 845, 169, 321, 14, 107],
+  ["hot-mozz-hot-box-no-spice-lite-mild", "Dave's Hot Mozz Hot Box - no spice/lite mild", "Hot Mozz", null, 9490, 845, 169, 316, 13, 107],
+  ["hot-mozz-slider-mild-to-reaper", "Dave's Hot Mozz Slider - mild to reaper", "Hot Mozz", null, 650, 49, 10, 41, 2, 11],
+  ["hot-mozz-slider-no-spice-lite-mild", "Dave's Hot Mozz Slider - no spice/lite mild", "Hot Mozz", null, 650, 49, 10, 40, 2, 11],
+  ["hot-mozz-slider-w-fries-mild-to-reaper", "Dave's Hot Mozz Slider w/ Fries - mild to reaper", "Hot Mozz", null, 1200, 81, 16, 97, 5, 14],
+  ["hot-mozz-slider-w-fries-no-spice-lite-mild", "Dave's Hot Mozz Slider w/ Fries - no spice/lite mild", "Hot Mozz", null, 1190, 80, 16, 96, 5, 14],
+];
+
+// Olive Mediterranean Grill: the restaurant's nutrition page (saved 2026-09-23). It publishes no sat fat or fiber: those are null and
+// the model's estimate is kept. Corrected obvious misprints: chicken shawarma protein 26 (one row says 132 at 240 cal), sabich protein 2
+// (the other row says 12), salmon side 320 cal (the other row says 270), chickpea side salad carbs 26 (printed 0 at 210 cal).
+// Omitted as implausible: pita chips (47 g protein), olives (170 g for 45 cal), the 71 g hummus sauce (a copy of the salad row).
+const OLIVE_SHEET = [
+  ["chicken-kabob-plate", "Chicken Kabob Plate", "Plate", 141, 360, 24, null, 18, null, 18],
+  ["chicken-shawarma", "Chicken Shawarma", "Meat", 141, 240, 13, null, 0, null, 26],
+  ["falafel-plate", "Falafel Plate", "Plate", 131, 200, 3, null, 35, null, 11],
+  ["lamb-plate", "Lamb Plate", "Plate", 141, 350, 12, null, 35, null, 47],
+  ["meatball-plate", "Meatball Plate", "Plate", 150, 260, 18, null, 0, null, 23],
+  ["okra-stew-plate", "Okra Stew Plate", "Plate", 170, 290, 23, null, 23, null, 4],
+  ["steak-shawarma", "Steak Shawarma", "Meat", 141, 270, 14, null, 0, null, 35],
+  ["basmati-rice", "Basmati Rice", "Side", 170, 160, 10, null, 17, null, 2],
+  ["sabich", "Sabich", "Side", 170, 150, 10, null, 15, null, 2],
+  ["chicken-kebob-plate", "Chicken Kebob Plate", "Plate", 145, 390, 26, null, 0, null, 32],
+  ["couscous", "Couscous", "Side", 170, 210, 9, null, 27, null, 4],
+  ["chickpea-salad-plate", "Chickpea Salad Plate", "Salad", 71, 110, 4.5, null, 14, null, 3],
+  ["med-salad-plate", "Med Salad Plate", "Salad", 71, 50, 4.5, null, 3, null, 1],
+  ["tabbouli-salad-plate", "Tabbouli Salad Plate", "Salad", 71, 60, 4.5, null, 5, null, 1],
+  ["tomato-dill-salad-plate", "Tomato & Dill Salad Plate", "Salad", 71, 90, 6, null, 9, null, 2],
+  ["baba-ghanoush-plate", "Baba Ghanoush Plate", "Plate", 71, 480, 41, null, 20, null, 16],
+  ["hummus-salad-plate", "Hummus Salad Plate", "Salad", 71, 60, 4.5, null, 5, null, 1],
+  ["beef-kebob-plate", "Beef Kebob Plate", "Plate", 425, 730, 54, null, 47, null, 31],
+  ["mezza-plate", "Mezza Plate", "Plate", 396, 490, 30, null, 40, null, 24],
+  ["salmon-plate", "Salmon Plate", "Plate", 97, 600, 44, null, 0, null, 48],
+  ["steak-kabsa-plate", "Steak Kabsa Plate", "Plate", 425, 660, 36, null, 42, null, 41],
+  ["mediterranean-salad", "Mediterranean Salad", "Salad", 71, 60, 4.5, null, 5, null, 1],
+  ["tomato-dill-salad-bowl", "Tomato & Dill Salad Bowl", "Salad", 340, 210, 14, null, 20, null, 5],
+  ["tabbouli-salad-bowl", "Tabbouli Salad Bowl", "Salad", 340, 180, 15, null, 15, null, 4],
+  ["chickpea-salad-bowl", "Chickpea Salad Bowl", "Salad", 340, 210, 14, null, 20, null, 5],
+  ["chickpeas-side", "Chickpeas side", "Side", 340, 330, 15, null, 42, null, 10],
+  ["lamb-side", "Lamb side", "Meat", 142, 300, 10, null, 11, null, 39],
+  ["salmon-side", "Salmon side", "Meat", 141, 320, 23, null, 0, null, 26],
+  ["falafel-side", "Falafel side", "Side", 56, 100, 1.5, null, 18, null, 5],
+  ["med-salad-side", "Med Salad side", "Side", 340, 180, 15, null, 11, null, 3],
+  ["meatball-side", "Meatball side", "Meat", 50, 260, 18, null, 11, null, 23],
+  ["feta-cheese-side", "Feta Cheese side", "Side", 71, 370, 30, null, 6, null, 20],
+  ["grape-leaves-side-6-pcs", "Grape Leaves side, 6 pcs", "Side", 170, 280, 23, null, 29, null, 4],
+  ["garlic-potatoes-side", "Garlic Potatoes side", "Side", 170, 140, 0, null, 32, null, 4],
+  ["chickpea-side-salad", "Chickpea side Salad", "Side", 141, 210, 9, null, 26, null, 6],
+  ["hummus-side", "Hummus side", "Side", 141, 360, 26, null, 28, null, 9],
+  ["labneh-side", "Labneh side", "Side", 141, 260, 19, null, 15, null, 8],
+  ["persian-yogurt-side", "Persian Yogurt side", "Side", 141, 250, 12, null, 15, null, 22],
+  ["baba-ghanoush-side", "Baba Ghanoush side", "Side", 141, 240, 20, null, 10, null, 8],
+  ["lentil-soup-with-a-twist", "Lentil Soup with a Twist", "Soup", 340, 320, 14, null, 27, null, 23],
+  ["lentil-soup", "Lentil Soup", "Soup", 226, 140, 2, null, 22, null, 9],
+  ["one-full-pita", "One Full Pita", "Bread", 85, 230, 2.5, null, 45, null, 8],
+  ["half-pita", "Half Pita", "Bread", 43, 110, 1, null, 22, null, 4],
+  ["garlic-sauce", "Garlic Sauce", "Sauce", 28, 90, 10, null, 0, null, 0],
+  ["red-hot-sauce", "Red Hot Sauce", "Sauce", 28, 25, 2, null, 0, null, 0],
+  ["zhough-sauce", "Zhough Sauce", "Sauce", 28, 25, 2, null, 2, null, 2],
+  ["tahini-sauce", "Tahini Sauce", "Sauce", 28, 70, 6, null, 2, null, 2],
+];
+
+// Rainbow Cone: official Menu Analysis Book 6.10.26. Scoops are additive in the book (checked: 2 and 3 scoops, pints = 3.2 scoops,
+// quarts = 6.4, a la mode = 0.8, all within 4 cal), so there is one cup-scoop row per flavor plus the cone rows.
+const RAINBOW_SHEET = [
+  ["cake-cone", "Cake cone only", "Cone", null, 60, 0, 0, 13, 0, 1],
+  ["big-muddy-scoop", "Big Muddy Ice Cream, 1 scoop", "Scoop", null, 344, 15, 10, 50, 1, 0],
+  ["birthday-cake-scoop", "Birthday Cake Ice Cream, 1 scoop", "Scoop", null, 308, 17, 11, 39, 0, 5],
+  ["black-walnut-scoop", "Black Walnut Ice Cream, 1 scoop", "Scoop", null, 310, 20, 10, 31, 0, 0],
+  ["blueberry-waffle-cone-scoop", "Blueberry Waffle Cone Ice Cream, 1 scoop", "Scoop", null, 313, 16, 12, 39, 0, 4],
+  ["butter-pecan-scoop", "Butter Pecan Ice Cream, 1 scoop", "Scoop", null, 338, 23, 11, 31, 2, 5],
+  ["campfire-smores-scoop", "Campfire S'Mores Ice Cream, 1 scoop", "Scoop", null, 335, 15, 9, 47, 0, 5],
+  ["caramel-collision-scoop", "Caramel Collision Ice Cream, 1 scoop", "Scoop", null, 339, 18, 12, 43, 0, 4],
+  ["chocolate-chip-cookie-dough-scoop", "Chocolate Chip Cookie Dough Ice Cream, 1 scoop", "Scoop", null, 317, 17, 11, 41, 0, 5],
+  ["chocolate-scoop", "Chocolate Ice Cream, 1 scoop", "Scoop", null, 290, 16, 10, 34, 2, 5],
+  ["chocolate-peanut-butter-swirl-scoop", "Chocolate Peanut Butter Swirl Ice Cream, 1 scoop", "Scoop", null, 363, 21, 11, 33, 3, 8],
+  ["coconut-explosion-scoop", "Coconut Explosion Ice Cream, 1 scoop", "Scoop", null, 342, 20, 12, 36, 2, 5],
+  ["cookies-and-cream-scoop", "Cookies and Cream Ice Cream, 1 scoop", "Scoop", null, 315, 17, 11, 38, 0, 5],
+  ["mint-chocolate-chip-scoop", "Mint Chocolate Chip Ice Cream, 1 scoop", "Scoop", null, 315, 17, 13, 36, 2, 5],
+  ["moose-tracks-vanilla-flavored-scoop", "Moose Tracks Vanilla Flavored Ice Cream, 1 scoop", "Scoop", null, 380, 23, 13, 41, 1, 6],
+  ["orange-sherbet-scoop", "Orange Sherbet, 1 scoop", "Scoop", null, 199, 2, 1, 45, 0, 1],
+  ["palmer-house-new-york-cherry-scoop", "Palmer House New York Cherry Ice Cream, 1 scoop", "Scoop", null, 293, 16, 8, 36, 0, 5],
+  ["pirates-bounty-scoop", "Pirate's Bounty Ice Cream, 1 scoop", "Scoop", null, 339, 17, 11, 42, 0, 5],
+  ["pistachio-almond-scoop", "Pistachio Almond Ice Cream, 1 scoop", "Scoop", null, 330, 21, 10, 31, 2, 0],
+  ["playdough-scoop", "Playdough Ice Cream, 1 scoop", "Scoop", null, 332, 18, 11, 39, 0, 0],
+  ["premium-vanilla-scoop", "Premium Vanilla Ice Cream, 1 scoop", "Scoop", null, 277, 15, 10, 33, 0, 5],
+  ["raspberry-lemon-sorbet-scoop", "Raspberry Lemon Sorbet, 1 scoop", "Scoop", null, 168, 0, 0, 43, 0, 0],
+  ["salted-caramel-mackinac-fudge-scoop", "Salted Caramel Mackinac Fudge Ice Cream, 1 scoop", "Scoop", null, 328, 16, 12, 40, 1, 4],
+  ["strawberry-cheesecake-scoop", "Strawberry Cheesecake Ice Cream, 1 scoop", "Scoop", null, 289, 12, 9, 41, 0, 5],
+  ["strawberry-scoop", "Strawberry Ice Cream, 1 scoop", "Scoop", null, 287, 14, 9, 35, 0, 0],
+  ["superman-scoop", "Superman Ice Cream, 1 scoop", "Scoop", null, 264, 15, 10, 33, 0, 5],
+  ["waffle-cone", "Waffle cone only", "Cone", null, 95, 2, 1, 18, 0, 0],
+  ["cake-roll-12-inch-1-cake-roll", "Cake Roll, 12 Inch (1 cake roll)", "Rainbow", null, 6021, 257, 112, 868, 28, 77],
+  ["cake-roll-6-inch-1-cake-roll", "Cake Roll, 6 Inch (1 cake roll)", "Rainbow", null, 3011, 128, 56, 434, 14, 38],
+  ["cake-roll-slice", "Cake Roll, Slice", "Rainbow", null, 421, 18, 8, 61, 2, 5],
+  ["chocolate-roll-1-cake", "Chocolate Roll (1 cake)", "Rainbow", null, 5200, 180, 40, 840, 40, 100],
+  ["rainbow-cone-baby", "Rainbow Cone, Baby", "Rainbow", null, 240, 10, 6, 33, 0, 2],
+  ["rainbow-cone-original", "Rainbow Cone, Original", "Rainbow", null, 500, 21, 12, 72, 1, 4],
+  ["rainbow-pint-with-two-cones-1-pint", "Rainbow Pint with Two Cones (1 pint)", "Rainbow", null, 663, 26, 14, 98, 1, 6],
+  ["rainbow-quart-with-four-cones-1-quart", "Rainbow Quart with Four Cones (1 quart)", "Rainbow", null, 1327, 52, 29, 196, 2, 12],
+  ["banana-nutella-mini-donuts-dozen", "Banana Nutella Mini Donuts, Dozen", "Donuts", null, 811, 39, 14, 105, 5, 11],
+  ["banana-nutella-mini-donuts-half-dozen", "Banana Nutella Mini Donuts, Half Dozen", "Donuts", null, 406, 20, 7, 52, 3, 6],
+  ["cinnamon-roll-mini-donuts-dozen", "Cinnamon Roll Mini Donuts, Dozen", "Donuts", null, 808, 30, 11, 127, 4, 9],
+  ["cinnamon-roll-mini-donuts-half-dozen", "Cinnamon Roll Mini Donuts, Half Dozen", "Donuts", null, 404, 15, 5, 63, 2, 5],
+  ["cinnamon-sugar-mini-donuts-dozen", "Cinnamon Sugar Mini Donuts, Dozen", "Donuts", null, 713, 30, 11, 103, 4, 9],
+  ["cinnamon-sugar-mini-donuts-half-dozen", "Cinnamon Sugar Mini Donuts, Half Dozen", "Donuts", null, 356, 15, 5, 52, 2, 5],
+  ["classic-glazed-mini-donuts-dozen-plating", "Classic Glazed Mini Donuts, Dozen, Plating", "Donuts", null, 695, 30, 11, 99, 3, 9],
+  ["classic-glazed-mini-donuts-half-dozen", "Classic Glazed Mini Donuts, Half Dozen", "Donuts", null, 348, 15, 5, 49, 2, 5],
+  ["cookies-and-cream-mini-donuts-dozen", "Cookies and Cream Mini Donuts, Dozen", "Donuts", null, 926, 39, 13, 134, 3, 11],
+  ["cookies-and-cream-mini-donuts-half-dozen", "Cookies and Cream Mini Donuts, Half Dozen", "Donuts", null, 463, 19, 7, 67, 2, 5],
+  ["plain-mini-donuts-dozen", "Plain Mini Donuts, Dozen", "Donuts", null, 600, 30, 11, 75, 3, 9],
+  ["plain-mini-donuts-half-dozen", "Plain Mini Donuts, Half Dozen", "Donuts", null, 300, 15, 5, 38, 2, 5],
+  ["powdered-sugar-mini-donuts-dozen", "Powdered Sugar Mini Donuts, Dozen", "Donuts", null, 713, 30, 11, 103, 4, 9],
+  ["turtle-mini-donuts-dozen", "Turtle Mini Donuts, Dozen", "Donuts", null, 799, 34, 14, 113, 4, 9],
+  ["turtle-mini-donuts-half-dozen", "Turtle Mini Donuts, Half Dozen", "Donuts", null, 400, 17, 7, 57, 2, 5],
+  ["vanilla-sprinkle-mini-donuts-dozen", "Vanilla Sprinkle Mini Donuts, Dozen", "Donuts", null, 826, 34, 13, 123, 3, 9],
+  ["vanilla-sprinkle-mini-donuts-half-dozen", "Vanilla Sprinkle Mini Donuts, Half Dozen", "Donuts", null, 413, 17, 7, 61, 2, 5],
+  ["classic-banana-split", "Classic Banana Split", "Sundaes", null, 1027, 53, 34, 123, 8, 12],
+  ["hot-fudge-sundae-large", "Hot Fudge Sundae, Large", "Sundaes", null, 822, 47, 28, 86, 4, 13],
+  ["hot-fudge-sundae-regular", "Hot Fudge Sundae, Regular", "Sundaes", null, 630, 37, 21, 62, 3, 11],
+  ["strawberry-sundae-large", "Strawberry Sundae, Large", "Sundaes", null, 793, 39, 21, 95, 4, 6],
+  ["strawberry-sundae-regular", "Strawberry Sundae, Regular", "Sundaes", null, 591, 32, 16, 63, 3, 6],
+  ["turtle-sundae", "Turtle Sundae", "Sundaes", null, 982, 54, 35, 112, 3, 13],
+  ["banana-nutella-shake-large", "Banana Nutella Shake, Large", "Shake", null, 1257, 63, 37, 155, 5, 21],
+  ["banana-nutella-shake-regular", "Banana Nutella Shake, Regular", "Shake", null, 777, 40, 24, 94, 3, 14],
+  ["birthday-cake-shake-large", "Birthday Cake Shake, Large", "Shake", null, 947, 52, 34, 115, 0, 17],
+  ["birthday-cake-shake-regular", "Birthday Cake Shake, Regular", "Shake", null, 633, 35, 23, 76, 0, 11],
+  ["chocolate-shake-large", "Chocolate Shake, Large", "Shake", null, 1030, 52, 37, 125, 2, 17],
+  ["chocolate-shake-regular", "Chocolate Shake, Regular", "Shake", null, 696, 35, 26, 84, 1, 11],
+  ["cookies-and-cream-shake-large", "Cookies and Cream Shake, Large", "Shake", null, 947, 52, 34, 111, 0, 17],
+  ["cookies-and-cream-shake-regular", "Cookies and Cream Shake, Regular", "Shake", null, 633, 35, 23, 74, 0, 11],
+  ["mint-flake-shake-large", "Mint Flake Shake, Large", "Shake", null, 1233, 63, 41, 152, 4, 19],
+  ["mint-flake-shake-regular", "Mint Flake Shake, Regular", "Shake", null, 804, 41, 27, 98, 2, 12],
+  ["new-york-vanilla-shake-large", "New York Vanilla Shake, Large", "Shake", null, 835, 45, 30, 96, 0, 17],
+  ["new-york-vanilla-shake-regular", "New York Vanilla Shake, Regular", "Shake", null, 566, 30, 21, 65, 0, 11],
+  ["peanut-butter-chocolate-shake-large", "Peanut Butter Chocolate Shake, Large", "Shake", null, 1096, 63, 34, 103, 8, 24],
+  ["peanut-butter-chocolate-shake-regular", "Peanut Butter Chocolate Shake, Regular", "Shake", null, 723, 42, 23, 69, 5, 16],
+  ["strawberry-banana-shake-large", "Strawberry Banana Shake, Large", "Shake", null, 1045, 45, 31, 144, 6, 17],
+  ["strawberry-banana-shake-regular", "Strawberry Banana Shake, Regular", "Shake", null, 510, 27, 19, 58, 0, 9],
+  ["bottled-root-beer", "Bottled Root Beer", "Drink", null, 160, 0, 0, 43, 0, 0],
+  ["coffee", "Coffee", "Drink", null, 0, 0, 0, 0, 0, 0],
+  ["hot-chocolate", "Hot Chocolate", "Drink", null, 230, 1, 0, 47, 2, 9],
+  ["root-beer-float", "Root Beer Float", "Drink", null, 414, 13, 9, 73, 0, 4],
+  ["caramel-turtle-pie-super-sundae", "Caramel Turtle Pie Super Sundae", "Super Sundaes", null, 1163, 55, 33, 154, 3, 15],
+  ["chocolate-peanut-butter-fudge-super-sundae", "Chocolate Peanut Butter Fudge Super Sundae", "Super Sundaes", null, 1306, 66, 38, 157, 9, 13],
+  ["cookies-and-cream-crunch-super-sundae", "Cookies and Cream Crunch Super Sundae", "Super Sundaes", null, 1460, 73, 43, 185, 4, 17],
+  ["strawberry-shortcake-super-sundae", "Strawberry Shortcake Super Sundae", "Super Sundaes", null, 1035, 47, 27, 136, 4, 6],
+  ["chocolate-obsession-sliced-creation", "Chocolate Obsession Sliced Creation", "Sliced Creation", null, 488, 26, 16, 58, 2, 7],
+  ["chocolate-obsession-sliced-creation-junior", "Chocolate Obsession Sliced Creation, Junior", "Sliced Creation", null, 411, 19, 12, 53, 1, 7],
+  ["cosmic-birthday-sliced-creation", "Cosmic Birthday Sliced Creation", "Sliced Creation", null, 423, 24, 15, 53, 0, 7],
+  ["cosmic-birthday-sliced-creation-junior", "Cosmic Birthday Sliced Creation, Junior", "Sliced Creation", null, 373, 17, 11, 52, 0, 6],
+  ["minty-city-sliced-creation", "Minty City Sliced Creation", "Sliced Creation", null, 457, 25, 17, 53, 2, 7],
+  ["minty-city-sliced-creation-junior", "Minty City Sliced Creation, Junior", "Sliced Creation", null, 394, 18, 12, 52, 2, 6],
+  ["orange-dream-sliced-creation", "Orange Dream Sliced Creation", "Sliced Creation", null, 345, 10, 7, 60, 0, 4],
+  ["orange-dream-sliced-creation-junior", "Orange Dream Sliced Creation, Junior", "Sliced Creation", null, 318, 8, 6, 56, 0, 4],
+  ["rainbow-cone-sliced-creation-junior", "Rainbow Cone Sliced Creation, Junior", "Sliced Creation", null, 360, 14, 8, 54, 1, 3],
+  ["blended-caramel-espresso-large", "Blended Caramel Espresso, Large", "Espresso", null, 1572, 57, 37, 254, 0, 16],
+  ["blended-caramel-espresso-regular", "Blended Caramel Espresso, Regular", "Espresso", null, 1210, 44, 30, 194, 0, 12],
+  ["blended-espresso-large", "Blended Espresso, Large", "Espresso", null, 1012, 55, 37, 118, 0, 16],
+  ["blended-espresso-regular", "Blended Espresso, Regular", "Espresso", null, 790, 43, 30, 92, 0, 12],
+  ["blended-mocha-espresso-large", "Blended Mocha Espresso, Large", "Espresso", null, 1532, 75, 55, 194, 4, 16],
+  ["blended-mocha-espresso-regular", "Blended Mocha Espresso, Regular", "Espresso", null, 1180, 58, 43, 149, 3, 12],
+  ["chocolate-obsession-cake-1-slice", "Chocolate Obsession Cake, 1 slice", "Cake", null, 636, 35, 23, 75, 2, 8],
+  ["classic-rainbow-cone-cake-1-slice", "Classic Rainbow Cone Cake, 1 slice", "Cake", null, 522, 27, 17, 67, 1, 4],
+  ["cosmic-birthday-cake-1-slice", "Cosmic Birthday Cake, 1 slice", "Cake", null, 524, 29, 20, 66, 0, 6],
+  ["minty-city-cake-1-slice", "Minty City Cake, 1 slice", "Cake", null, 539, 29, 21, 65, 3, 7],
+  ["orange-dream-cake-1-slice", "Orange Dream Cake, 1 slice", "Cake", null, 447, 19, 14, 66, 0, 4],
+  ["signature-rainbow-cone-cake-1-slice", "Signature Rainbow Cone Cake, 1 slice", "Cake", null, 577, 31, 20, 71, 1, 5],
+  ["chocolate-obsession-ice-cream-cookie-sandwich", "Chocolate Obsession Ice Cream Cookie Sandwich", "Sandwich", null, 605, 33, 16, 68, 1, 6],
+  ["custom-ice-cream-cookie-sandwich", "Custom Ice Cream Cookie Sandwich", "Sandwich", null, 280, 16, 6, 30, 0, 2],
+  ["rainbow-cone-ice-cream-cookie-sandwich", "Rainbow Cone Ice Cream Cookie Sandwich", "Sandwich", null, 560, 30, 14, 66, 1, 4],
+  ["rainbow-ice-cream-cookie-sandwich", "Rainbow Ice Cream Cookie Sandwich", "Sandwich", null, 630, 30, 15, 83, 1, 4],
+];
+
 const OZ_TO_G = 28.35;
 const SHEET_INDEX = {};
 POKE_SHEET.forEach(([id,name,,oz,cal,fat,satfat,carb,fiber,pro]) => {
@@ -1434,7 +1690,8 @@ CHIPOTLE_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
 SUBWAY_SHEET.forEach(([id,name,,g,cal,fat,satfat,carb,fiber,pro]) => {
   SHEET_INDEX['subway:'+id] = { name, label:'Subway', baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
 });
-[['einstein','Einstein Bros.',EINSTEIN_SHEET],['amc','AMC',AMC_SHEET],['rosatis',"Rosati's",ROSATIS_SHEET]].forEach(([key,label,sheet]) => {
+[['einstein','Einstein Bros.',EINSTEIN_SHEET],['amc','AMC',AMC_SHEET],['rosatis',"Rosati's",ROSATIS_SHEET],
+ ['daves',"Dave's Hot Chicken",DAVES_SHEET],['olive','Olive Mediterranean Grill',OLIVE_SHEET],['rainbow','Rainbow Cone',RAINBOW_SHEET]].forEach(([key,label,sheet]) => {
   sheet.forEach(([id,name,section,g,cal,fat,satfat,carb,fiber,pro]) => {
     SHEET_INDEX[key+':'+id] = { name: key === 'rosatis' ? `${name} (${section})` : name, label, baseG:g, proBaseG:g, macros:{cal,pro,carb,fat,satfat,fiber} };
   });
@@ -1445,7 +1702,7 @@ HALAL_SHEET.forEach(([id,name,g,cal,fat,satfat,carb,fiber,pro,proG]) => {
 
 const SHEET_RULES_HEAD = `
 
-RESTAURANT SHEETS: for exactly nine restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, Five Guys, Chipotle Mexican Grill, Subway, Einstein Bros. Bagels, AMC Theatres, and Rosati's Pizza. Only the tables for restaurants named in this meal may be included below. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
+RESTAURANT SHEETS: for exactly twelve restaurants, the tables below replace your own knowledge and any internet figures. Poke House (Austin/Round Rock, Texas), The Halal Guys, Fogo de Chão, Five Guys, Chipotle Mexican Grill, Subway, Einstein Bros. Bagels, AMC Theatres, Rosati's Pizza, Dave's Hot Chicken, Olive Mediterranean Grill, and Rainbow Cone. Only the tables for restaurants named in this meal may be included below. Use them ONLY when the description names that restaurant or a photo shows its branding, packaging or receipt. Never use them for any other restaurant, a generic poke bowl, or homemade or other halal-cart food.
 
 For each component of such a meal that matches a table row, add "sheet":"<id>" to that item, plus its portion:
 - Poke House: "multiple" = number of listed servings (the operator may write 0.5, 1, 1.5, 2...; one protein scoop = 1, a Regular bowl has 2 scoops, a Large has 3), or "grams" if a weight was given.
@@ -1455,7 +1712,10 @@ For each component of such a meal that matches a table row, add "sheet":"<id>" t
 - Subway: ALWAYS build the order from its components (bread, each protein, each cheese, each vegetable, each sauce), one item per component; the table has no whole-sandwich rows and you must not use whole-sandwich or menu-item figures. Portions are "multiple" of the listed 6\" serving: double meat on a 6\" = 2 of that protein; a footlong doubles every component (bread 2, each protein 2, each cheese 2, each vegetable 2, each sauce 2); a 12\" wrap = 1 wrap plus 2 of each protein; double meat on a footlong or 12\" wrap = 4 of that protein; a salad has no bread and its dressing is 2 of the sauce. Vegetables and sauces named are 1 serving each unless stated. The chicken-teriyaki row is already glazed: add the Sweet Onion Teriyaki sauce row only if extra sauce is stated. Use "grams" only if a weight was given.
 - Einstein Bros.: build bagel orders, classic egg sandwiches and anything customized from components (bagel or thin bagel, shmear, eggs, cheese, meat, sauce, produce), one item per component. "multiple" = number of listed servings: half a bagel = 0.5, double shmear = 2, one egg = the "1 Cage Free Egg" row. A bagel with shmear has 1 shmear serving unless stated. "Thin" bagels are separate rows from regular bagels; use the one named. Use a Chef or Lunch row only when that named sandwich was ordered as listed. Use "grams" only if a weight was given.
 - AMC Theatres: "multiple" always. Cheeseburger sliders are counted per slider (2 sliders = 2). Tenders are listed per 4 pieces (3 pieces = 0.75). Plain popcorn rows have no butter: estimate added butter as its own item with no "sheet" field. Use the rows without "Coconut Oil" in the name unless coconut oil is stated; a Large in coconut oil is the 150 fl oz row unless 140 is stated. For a 64 fl oz caramel, cheddar or kettle corn use 1.39 of the 46 fl oz row. A shared item is the share eaten (half = 0.5).
-- Rosati's: "multiple" always. A pizza by the slice = the cheese-slice row for its size and crust times the slices eaten, PLUS one item per topping. Topping rows are for the WHOLE pizza, so a topping's multiple = slices eaten / total slices in that pizza (4 slices of a 20-slice pizza = 0.2). If the total is not stated, use 20 slices for a 16 in thin or double dough pizza (the operator's own method) and by the same slice size 8 for 10 in, 11 for 12 in, 15 for 14 in, 25 for 18 in; for deep dish judge the share from the photo or description. Specialty-slice and Jumbo-slice rows are complete: add no topping rows to them. Wing sauce, dressing, pasta sauce and pasta additions are separate rows added to the base.
+- Rosati's: "multiple" always. A pizza by the slice = the cheese-slice row for its size and crust times the slices eaten, PLUS one item per topping. Topping rows are for the WHOLE pizza, so a topping's multiple = slices eaten / total slices in that pizza (4 slices of a 20-slice pizza = 0.2). If the total is not stated: a 16 in thin or double dough pizza has 20 slices (the operator counted); for any other size or crust, judge what share of the whole pizza was eaten from the photo or description and use that share as the multiple. Specialty-slice and Jumbo-slice rows are complete: add no topping rows to them. Wing sauce, dressing, pasta sauce and pasta additions are separate rows added to the base.
+- Dave's Hot Chicken: "multiple" = number of the listed items (2 single sliders = 2; 5 bites = 0.5 of the 10 pc row), or "grams" if a weight was given. Each item has a "no spice/lite mild" and a "mild to reaper" row: use the one matching the heat level; if none is stated use "mild to reaper". Combo rows already include the fries (and any sauce in the combo): do not add those again. "(no sides)" rows are the item alone. Extra sauces are separate rows. Shakes, slushers and drinks are not in the table: estimate them.
+- Olive Mediterranean Grill: "grams" if a weight was given, otherwise "multiple" of the listed serving. A "Plate" row is only the listed grams of that one food, not a full dinner: list rice, salad, hummus, pita and sauces as their own items. The table has no satfat or fiber (blank): fill in your own estimate of those two for the portion; the app keeps them. For hummus of any size use the "Hummus side" row by grams.
+- Rainbow Cone: "multiple" always. Scoops add up: each flavor's multiple = its number of scoops, plus one cone item (cake cone or waffle cone; a cup adds nothing). If cone or cup is not stated, use the cake cone. A hand-packed pint = 3.2 scoops, a quart = 6.4, an a la mode scoop = 0.8. A custom cookie sandwich = the sandwich row + 1 scoop. The "Rainbow Cone, Original" and "Baby" rows are complete, cone included. Mini donuts are per box: 3 from a half dozen = 0.5.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
 Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving. If the operator gives a SECOND, separate weight for protein and fiber (e.g. "for protein and fiber use 123 g gyro"), put the first weight in "grams" and add "protein_grams":<second weight> to that item; the app scores protein and fiber from it. At Halal Guys, sauce "packets" or "sauce" with no type means HOT SAUCE (the operator's default; 1 packet = 7 g); count white sauce only when it is named as white sauce.
 Halal Guys typical grams. Regular platter: meat 170, falafel 185, BBQ chicken 142, wings 142, rice 142, lettuce 113, tomatoes 57, pita 39. Small platter: meat 113, falafel 113, BBQ chicken 142, wings 252, rice 113, lettuce 71, tomatoes 28, pita 28. Sandwich: meat 113, falafel 113, lettuce 57, tomatoes 28, pita 79. A combo splits the meat equally. Count a sauce only if it is stated or visible.
@@ -1478,6 +1738,12 @@ ${EINSTEIN_SHEET.map(r => 'einstein:'+r[0]+'|'+r.slice(1).map(v => v === null ? 
 ${AMC_SHEET.map(r => 'amc:'+r[0]+'|'+r.slice(1,3).concat(r.slice(4)).join('|')).join('\n')}`,
   rosatis: `Rosati's table, per item; slices are per slice, "topping" rows are for the whole pizza (id|cal|fat|satfat|carb|fiber|protein):
 ${ROSATIS_SHEET.map(r => 'rosatis:'+r[0]+'|'+r.slice(4).join('|')).join('\n')}`,
+  daves: `Dave's Hot Chicken table, per listed item (id|name|section|serving g (empty = per each)|cal|fat|satfat|carb|fiber|protein):
+${DAVES_SHEET.map(r => 'daves:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
+  olive: `Olive Mediterranean Grill table, per listed serving (id|name|section|serving g|cal|fat|satfat (blank)|carb|fiber (blank)|protein):
+${OLIVE_SHEET.map(r => 'olive:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
+  rainbow: `Rainbow Cone table, per item (id|name|section|cal|fat|satfat|carb|fiber|protein):
+${RAINBOW_SHEET.map(r => 'rainbow:'+r[0]+'|'+r.slice(1,3).concat(r.slice(4)).join('|')).join('\n')}`,
   chipotle: `Chipotle table, per listed serving (id|name|section|serving g (empty = per each)|cal|fat|satfat|carb|fiber|protein):
 ${CHIPOTLE_SHEET.map(r => 'chipotle:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
 };
@@ -1486,9 +1752,10 @@ const SHEET_DETECT = {
   poke: /poke\s*house/i, halal: /halal\s*guys/i, fiveguys: /\b(five|5)\s*guys\b/i,
   fogo: /\bfogo\b/i, chipotle: /\bchip(otle|olte)\b/i, subway: /\bsubway\b/i,
   einstein: /\beinstein/i, amc: /\bamc\b/i, rosatis: /\brosati/i,
+  daves: /\bdave['’]?s\s+hot\b/i, olive: /\bolive\s+med(iterranean)?\s+grill\b/i, rainbow: /\brainbow\s+cones?\b/i,
 };
-// Too long to send with every photo-only meal; sent only when the text names the restaurant.
-const SHEET_NAMED_ONLY = ['rosatis'];
+// Not sent with every photo-only meal, to keep that prompt short; sent only when the text names the restaurant.
+const SHEET_NAMED_ONLY = ['rosatis', 'daves', 'olive', 'rainbow'];
 // text names a restaurant -> its table(s); no text at all (photo-only) -> every table except SHEET_NAMED_ONLY (branding may be in
 // a photo), plus any restaurant named in `extra` (a follow-up to a photo-only meal);
 // text that names none -> rules header only, no tables.
@@ -1526,7 +1793,7 @@ function applyRestaurantSheets(d) {
     const usePF = useGrams && !row.calOnly && Number.isFinite(pfg) && pfg >= 0.5 * grams && pfg <= 2 * grams; // guard: ignore implausible values
     const proFactor = usePF ? pfg / row.proBaseG : useGrams ? grams / row.proBaseG : multiple;
     const fiberFactor = usePF ? pfg / row.baseG : factor;
-    const out = { ...it, name: `${row.name} ${useGrams ? Math.round(grams)+'g' : '×'+multiple}${usePF ? ` (P/fiber ${Math.round(pfg)}g)` : ''} [${row.label} sheet${row.calOnly ? ', macros est.' : ''}]` };
+    const out = { ...it, name: `${row.name} ${useGrams ? Math.round(grams)+'g' : '×'+multiple}${usePF ? ` (P/fiber ${Math.round(pfg)}g)` : ''} [${row.label} sheet${row.calOnly ? ', macros est.' : row.macros.satfat === null ? ', sat fat/fiber est.' : ''}]` };
     if (row.calOnly) {
       // Sheet calories win; the model's macros keep their proportions but are scaled to them.
       out.cal = row.macros.cal * factor;
@@ -1534,7 +1801,8 @@ function applyRestaurantSheets(d) {
       const scale = implied > 0 ? out.cal / implied : 1;
       keys.forEach(k => { if (k !== 'cal') out[k] = (Number(it[k]) || 0) * scale; });
     } else {
-      keys.forEach(k => { out[k] = row.macros[k] * (k === 'pro' ? proFactor : k === 'fiber' ? fiberFactor : factor); });
+      // null = the restaurant does not publish it: keep the model's own estimate for this portion.
+      keys.forEach(k => { out[k] = row.macros[k] === null ? (Number(it[k]) || 0) : row.macros[k] * (k === 'pro' ? proFactor : k === 'fiber' ? fiberFactor : factor); });
     }
     hit = true;
     if (row.roundConservative) conservative = true;

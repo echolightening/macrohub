@@ -142,9 +142,9 @@ eq(tot(x('rosatis:cheese-pizza-slice-16-in-thin-crust', 4), x('rosatis:16in-topp
   { cal: 826, fat: 61.6, satfat: 28.8, carb: 24.8, fiber: 0, pro: 47.4 });
 const count = k => Object.keys(SHEET_INDEX_ALL()).filter(i => i.startsWith(k + ':')).length;
 eq([count('einstein'), count('amc'), count('rosatis')], [167, 67, 380]);
-for (const [i, r] of Object.entries(SHEET_INDEX_ALL())) for (const v of Object.values(r.macros)) assert.ok(Number.isFinite(v) && v >= 0, i);
+for (const [i, r] of Object.entries(SHEET_INDEX_ALL())) for (const v of Object.values(r.macros)) assert.ok((i.startsWith('olive:') && v === null) || (Number.isFinite(v) && v >= 0), i);
 // each is sent only when named; Rosati's never goes with photo-only meals unless a follow-up names it
-const only = (text, yes) => { const r = sheetRulesFor(text, false); for (const k of ['einstein', 'amc', 'rosatis', 'subway', 'chipotle']) assert.equal(r.includes('\n' + k + ':'), k === yes, text + ' ' + k); assert.ok(!r.includes('undefined') && !r.includes('null')); };
+const only = (text, yes) => { const r = sheetRulesFor(text, false); for (const k of ['einstein', 'amc', 'rosatis', 'daves', 'olive', 'rainbow', 'subway', 'chipotle']) assert.equal(r.includes('\n' + k + ':'), k === yes, text + ' ' + k); assert.ok(!r.includes('undefined') && !r.includes('null')); };
 only('Einstein Bros honey whole wheat bagel', 'einstein'); only('AMC sliders', 'amc'); only('Einsteins bagels', 'einstein'); only("Rosati's 16 inch thin crust", 'rosatis'); only('Rosati’s pizza', 'rosatis');
 only('everything bagel with cream cheese', null); only('camcorder snack', null);
 assert.ok(sheetRulesFor('', true).includes('einstein:plain-bagel|') && sheetRulesFor('', true).includes('amc:waffle-fries|') && !sheetRulesFor('', true).includes('rosatis:'));
@@ -154,4 +154,16 @@ const acc = html.match(/  _runFollowupText = \(_runFollowupText[^\n]*\n  PROMPT_
 const fu = new Function('sheetRulesFor', `let _runFollowupText='', PROMPT_SYSTEM='', PROMPT_BASE='', mealText='', photos=[1]; return text => { ${acc}\n return PROMPT_SYSTEM; }`)(sheetRulesFor);
 assert.ok(fu("this was Rosati's").includes('rosatis:') && fu('I had 4 slices').includes('rosatis:'));
 assert.ok(/_runFollowupText = '';\n  _runMealText = meal;/.test(html));
+// Dave's official chart 3/16/26; Rainbow Cone scoops add up to the book's own printed totals; Olive keeps the model's satfat/fiber
+eq(tot(x('daves:3-1-tender-1-slider-fries-mild-to-reaper', 1), x('daves:ranch-dipper-cup-1-5-oz', 1)), { cal: 1690, fat: 100, satfat: 18, carb: 133, fiber: 3, pro: 62 });
+eq(tot(x('daves:hot-mozz-1-piece-no-spice-lite-mild', 1)), { cal: 570, fat: 46, satfat: 9, carb: 28, fiber: 0, pro: 7 }); // fiber cell blank in the chart
+eq(tot(x('rainbow:big-muddy-scoop', 3), x('rainbow:cake-cone', 1)), { cal: 1092, fat: 45, satfat: 30, carb: 163, fiber: 3, pro: 1 }); // book: 1093 / 45 / 29 / 162 / 4 / 1
+eq(tot(x('rainbow:rainbow-cone-original', 1)), { cal: 500, fat: 21, satfat: 12, carb: 72, fiber: 1, pro: 4 });
+const ol = apply({ items: [{ name: 'x', sheet: 'olive:chicken-shawarma', grams: 282, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 6, fiber: 0.5 }], total: {} });
+eq(macros(ol.total), { cal: 480, fat: 26, satfat: 6, carb: 0, fiber: 0.5, pro: 52 });
+assert.ok(ol.items[0].name.includes('sat fat/fiber est.'));
+eq([count('daves'), count('olive'), count('rainbow')], [83, 47, 107]);
+only("Dave's Hot Chicken #3 medium", 'daves'); only('Dave’s hot chicken tenders', 'daves'); only('Olive Mediterranean Grill lamb plate', 'olive'); only('Rainbow Cone, 2 scoops', 'rainbow');
+only("Dave's bagels", null); only('Mediterranean salad with olive oil', null); only('rainbow sherbet', null);
+for (const k of ['rosatis:', 'daves:', 'olive:', 'rainbow:']) assert.ok(!sheetRulesFor('', true).includes('\n' + k));
 console.log('restaurant sheets: all checks passed');
