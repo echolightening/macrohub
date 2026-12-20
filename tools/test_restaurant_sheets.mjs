@@ -145,8 +145,13 @@ eq([count('einstein'), count('amc'), count('rosatis')], [167, 67, 380]);
 for (const [i, r] of Object.entries(SHEET_INDEX_ALL())) for (const v of Object.values(r.macros)) assert.ok(Number.isFinite(v) && v >= 0, i);
 // each is sent only when named; Rosati's never goes with photo-only meals unless a follow-up names it
 const only = (text, yes) => { const r = sheetRulesFor(text, false); for (const k of ['einstein', 'amc', 'rosatis', 'subway', 'chipotle']) assert.equal(r.includes('\n' + k + ':'), k === yes, text + ' ' + k); assert.ok(!r.includes('undefined') && !r.includes('null')); };
-only('Einstein Bros honey whole wheat bagel', 'einstein'); only('AMC sliders', 'amc'); only("Rosati's 16 inch thin crust", 'rosatis'); only('Rosati’s pizza', 'rosatis');
+only('Einstein Bros honey whole wheat bagel', 'einstein'); only('AMC sliders', 'amc'); only('Einsteins bagels', 'einstein'); only("Rosati's 16 inch thin crust", 'rosatis'); only('Rosati’s pizza', 'rosatis');
 only('everything bagel with cream cheese', null); only('camcorder snack', null);
 assert.ok(sheetRulesFor('', true).includes('einstein:plain-bagel|') && sheetRulesFor('', true).includes('amc:waffle-fries|') && !sheetRulesFor('', true).includes('rosatis:'));
 assert.ok(sheetRulesFor('', true, "this was Rosati's").includes('rosatis:'));
+// follow-ups accumulate: run the app's own two lines over two follow-ups to a photo-only meal; the table must survive the second
+const acc = html.match(/  _runFollowupText = \(_runFollowupText[^\n]*\n  PROMPT_SYSTEM = [^\n]*/)[0];
+const fu = new Function('sheetRulesFor', `let _runFollowupText='', PROMPT_SYSTEM='', PROMPT_BASE='', mealText='', photos=[1]; return text => { ${acc}\n return PROMPT_SYSTEM; }`)(sheetRulesFor);
+assert.ok(fu("this was Rosati's").includes('rosatis:') && fu('I had 4 slices').includes('rosatis:'));
+assert.ok(/_runFollowupText = '';\n  _runMealText = meal;/.test(html));
 console.log('restaurant sheets: all checks passed');
