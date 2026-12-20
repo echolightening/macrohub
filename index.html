@@ -1510,9 +1510,10 @@ const DAVES_SHEET = [
 // Olive Mediterranean Grill: the restaurant's nutrition page (saved 2026-09-23). It publishes no sat fat or fiber: those are null and
 // the model's estimate is kept. Corrected obvious misprints: chicken shawarma protein 26 (one row says 132 at 240 cal), sabich protein 2
 // (the other row says 12), salmon side 320 cal (the other row says 270), chickpea side salad carbs 26 (printed 0 at 210 cal).
+// Baba ghanoush plate, salmon plate, meatball side and feta side have no gram base (printed weight is below their own macros):
+// per serving only. The "Chicken Kabob Plate" row (360 cal, 18 g protein) duplicates and contradicts Chicken Kebob Plate; dropped.
 // Omitted as implausible: pita chips (47 g protein), olives (170 g for 45 cal), the 71 g hummus sauce (a copy of the salad row).
 const OLIVE_SHEET = [
-  ["chicken-kabob-plate", "Chicken Kabob Plate", "Plate", 141, 360, 24, null, 18, null, 18],
   ["chicken-shawarma", "Chicken Shawarma", "Meat", 141, 240, 13, null, 0, null, 26],
   ["falafel-plate", "Falafel Plate", "Plate", 131, 200, 3, null, 35, null, 11],
   ["lamb-plate", "Lamb Plate", "Plate", 141, 350, 12, null, 35, null, 47],
@@ -1527,11 +1528,11 @@ const OLIVE_SHEET = [
   ["med-salad-plate", "Med Salad Plate", "Salad", 71, 50, 4.5, null, 3, null, 1],
   ["tabbouli-salad-plate", "Tabbouli Salad Plate", "Salad", 71, 60, 4.5, null, 5, null, 1],
   ["tomato-dill-salad-plate", "Tomato & Dill Salad Plate", "Salad", 71, 90, 6, null, 9, null, 2],
-  ["baba-ghanoush-plate", "Baba Ghanoush Plate", "Plate", 71, 480, 41, null, 20, null, 16],
+  ["baba-ghanoush-plate", "Baba Ghanoush Plate", "Plate", null, 480, 41, null, 20, null, 16],
   ["hummus-salad-plate", "Hummus Salad Plate", "Salad", 71, 60, 4.5, null, 5, null, 1],
   ["beef-kebob-plate", "Beef Kebob Plate", "Plate", 425, 730, 54, null, 47, null, 31],
   ["mezza-plate", "Mezza Plate", "Plate", 396, 490, 30, null, 40, null, 24],
-  ["salmon-plate", "Salmon Plate", "Plate", 97, 600, 44, null, 0, null, 48],
+  ["salmon-plate", "Salmon Plate", "Plate", null, 600, 44, null, 0, null, 48],
   ["steak-kabsa-plate", "Steak Kabsa Plate", "Plate", 425, 660, 36, null, 42, null, 41],
   ["mediterranean-salad", "Mediterranean Salad", "Salad", 71, 60, 4.5, null, 5, null, 1],
   ["tomato-dill-salad-bowl", "Tomato & Dill Salad Bowl", "Salad", 340, 210, 14, null, 20, null, 5],
@@ -1542,8 +1543,8 @@ const OLIVE_SHEET = [
   ["salmon-side", "Salmon side", "Meat", 141, 320, 23, null, 0, null, 26],
   ["falafel-side", "Falafel side", "Side", 56, 100, 1.5, null, 18, null, 5],
   ["med-salad-side", "Med Salad side", "Side", 340, 180, 15, null, 11, null, 3],
-  ["meatball-side", "Meatball side", "Meat", 50, 260, 18, null, 11, null, 23],
-  ["feta-cheese-side", "Feta Cheese side", "Side", 71, 370, 30, null, 6, null, 20],
+  ["meatball-side", "Meatball side", "Meat", null, 260, 18, null, 11, null, 23],
+  ["feta-cheese-side", "Feta Cheese side", "Side", null, 370, 30, null, 6, null, 20],
   ["grape-leaves-side-6-pcs", "Grape Leaves side, 6 pcs", "Side", 170, 280, 23, null, 29, null, 4],
   ["garlic-potatoes-side", "Garlic Potatoes side", "Side", 170, 140, 0, null, 32, null, 4],
   ["chickpea-side-salad", "Chickpea side Salad", "Side", 141, 210, 9, null, 26, null, 6],
@@ -1714,7 +1715,7 @@ For each component of such a meal that matches a table row, add "sheet":"<id>" t
 - AMC Theatres: "multiple" always. Cheeseburger sliders are counted per slider (2 sliders = 2). Tenders are listed per 4 pieces (3 pieces = 0.75). Plain popcorn rows have no butter: estimate added butter as its own item with no "sheet" field. Use the rows without "Coconut Oil" in the name unless coconut oil is stated; a Large in coconut oil is the 150 fl oz row unless 140 is stated. For a 64 fl oz caramel, cheddar or kettle corn use 1.39 of the 46 fl oz row. A shared item is the share eaten (half = 0.5).
 - Rosati's: "multiple" always. A pizza by the slice = the cheese-slice row for its size and crust times the slices eaten, PLUS one item per topping. Topping rows are for the WHOLE pizza, so a topping's multiple = slices eaten / total slices in that pizza (4 slices of a 20-slice pizza = 0.2). If the total is not stated: a 16 in thin or double dough pizza has 20 slices (the operator counted); for any other size or crust, judge what share of the whole pizza was eaten from the photo or description and use that share as the multiple. Specialty-slice and Jumbo-slice rows are complete: add no topping rows to them. Wing sauce, dressing, pasta sauce and pasta additions are separate rows added to the base.
 - Dave's Hot Chicken: "multiple" = number of the listed items (2 single sliders = 2; 5 bites = 0.5 of the 10 pc row), or "grams" if a weight was given. Each item has a "no spice/lite mild" and a "mild to reaper" row: use the one matching the heat level; if none is stated use "mild to reaper". Combo rows already include the fries (and any sauce in the combo): do not add those again. "(no sides)" rows are the item alone. Extra sauces are separate rows. Shakes, slushers and drinks are not in the table: estimate them.
-- Olive Mediterranean Grill: "grams" if a weight was given, otherwise "multiple" of the listed serving. A "Plate" row is only the listed grams of that one food, not a full dinner: list rice, salad, hummus, pita and sauces as their own items. The table has no satfat or fiber (blank): fill in your own estimate of those two for the portion; the app keeps them. For hummus of any size use the "Hummus side" row by grams.
+- Olive Mediterranean Grill: "grams" if a weight was given and the row lists serving grams, otherwise "multiple" of the listed serving. A "Plate" row is only the listed grams of that one food, not a full dinner: list rice, salad, hummus, pita and sauces as their own items. The table has no satfat or fiber (blank): fill in your own estimate of those two for the portion; the app keeps them. For hummus of any size use the "Hummus side" row by grams.
 - Rainbow Cone: "multiple" always. Scoops add up: each flavor's multiple = its number of scoops, plus one cone item (cake cone or waffle cone; a cup adds nothing). If cone or cup is not stated, use the cake cone. A hand-packed pint = 3.2 scoops, a quart = 6.4, an a la mode scoop = 0.8. A custom cookie sandwich = the sandwich row + 1 scoop. The "Rainbow Cone, Original" and "Baby" rows are complete, cone included. Mini donuts are per box: 3 from a half dozen = 0.5.
 - Fogo de Chão: "multiple" = number of the listed portion units (4 slices of a meat listed per "Slice" = 4; one spear of asparagus listed per "2 Each" = 0.5), or "grams" if a weight was given. Its table has calories only: estimate pro, carb, fat, satfat and fiber yourself for that portion. The app sets calories from the table and scales your macros to match them.
 Use the portion the operator states (1 oz = 28.35 g). If none is stated, estimate it from the photos. If there are no photos, use the listed serving. If the operator gives a SECOND, separate weight for protein and fiber (e.g. "for protein and fiber use 123 g gyro"), put the first weight in "grams" and add "protein_grams":<second weight> to that item; the app scores protein and fiber from it. At Halal Guys, sauce "packets" or "sauce" with no type means HOT SAUCE (the operator's default; 1 packet = 7 g); count white sauce only when it is named as white sauce.
@@ -1740,7 +1741,7 @@ ${AMC_SHEET.map(r => 'amc:'+r[0]+'|'+r.slice(1,3).concat(r.slice(4)).join('|')).
 ${ROSATIS_SHEET.map(r => 'rosatis:'+r[0]+'|'+r.slice(4).join('|')).join('\n')}`,
   daves: `Dave's Hot Chicken table, per listed item (id|name|section|serving g (empty = per each)|cal|fat|satfat|carb|fiber|protein):
 ${DAVES_SHEET.map(r => 'daves:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
-  olive: `Olive Mediterranean Grill table, per listed serving (id|name|section|serving g|cal|fat|satfat (blank)|carb|fiber (blank)|protein):
+  olive: `Olive Mediterranean Grill table, per listed serving (id|name|section|serving g (empty = per serving only)|cal|fat|satfat (blank)|carb|fiber (blank)|protein):
 ${OLIVE_SHEET.map(r => 'olive:'+r[0]+'|'+r.slice(1).map(v => v === null ? '' : v).join('|')).join('\n')}`,
   rainbow: `Rainbow Cone table, per item (id|name|section|cal|fat|satfat|carb|fiber|protein):
 ${RAINBOW_SHEET.map(r => 'rainbow:'+r[0]+'|'+r.slice(1,3).concat(r.slice(4)).join('|')).join('\n')}`,
@@ -1752,7 +1753,7 @@ const SHEET_DETECT = {
   poke: /poke\s*house/i, halal: /halal\s*guys/i, fiveguys: /\b(five|5)\s*guys\b/i,
   fogo: /\bfogo\b/i, chipotle: /\bchip(otle|olte)\b/i, subway: /\bsubway\b/i,
   einstein: /\beinstein/i, amc: /\bamc\b/i, rosatis: /\brosati/i,
-  daves: /\bdave['’]?s\s+hot\b/i, olive: /\bolive\s+med(iterranean)?\s+grill\b/i, rainbow: /\brainbow\s+cones?\b/i,
+  daves: /\bdave['’]?s\s+hot\s+chicken\b/i, olive: /\bolive\s+med(iterranean)?\s+grill\b/i, rainbow: /\brainbow\s+cones?\b/i,
 };
 // Not sent with every photo-only meal, to keep that prompt short; sent only when the text names the restaurant.
 const SHEET_NAMED_ONLY = ['rosatis', 'daves', 'olive', 'rainbow'];

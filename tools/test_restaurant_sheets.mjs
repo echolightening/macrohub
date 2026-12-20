@@ -162,8 +162,11 @@ eq(tot(x('rainbow:rainbow-cone-original', 1)), { cal: 500, fat: 21, satfat: 12, 
 const ol = apply({ items: [{ name: 'x', sheet: 'olive:chicken-shawarma', grams: 282, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 6, fiber: 0.5 }], total: {} });
 eq(macros(ol.total), { cal: 480, fat: 26, satfat: 6, carb: 0, fiber: 0.5, pro: 52 });
 assert.ok(ol.items[0].name.includes('sat fat/fiber est.'));
-eq([count('daves'), count('olive'), count('rainbow')], [83, 47, 107]);
+// a second protein/fiber weight works on an Olive row, and a weight on a per-serving row falls back to the estimate
+eq(macros(apply({ items: [{ name: 'x', sheet: 'olive:chicken-shawarma', grams: 141, protein_grams: 282, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 3, fiber: 1 }], total: {} }).total), { cal: 240, fat: 13, satfat: 3, carb: 0, fiber: 1, pro: 52 });
+assert.ok(!('sheet' in apply({ items: [{ name: 'x', sheet: 'olive:meatball-side', grams: 150, cal: 300 }], total: {} }).items[0]));
+eq([count('daves'), count('olive'), count('rainbow')], [83, 46, 107]);
 only("Dave's Hot Chicken #3 medium", 'daves'); only('Dave’s hot chicken tenders', 'daves'); only('Olive Mediterranean Grill lamb plate', 'olive'); only('Rainbow Cone, 2 scoops', 'rainbow');
-only("Dave's bagels", null); only('Mediterranean salad with olive oil', null); only('rainbow sherbet', null);
+only("Dave's bagels", null); only("Dave's hot dogs", null); only('Mediterranean salad with olive oil', null); only('rainbow sherbet', null);
 for (const k of ['rosatis:', 'daves:', 'olive:', 'rainbow:']) assert.ok(!sheetRulesFor('', true).includes('\n' + k));
 console.log('restaurant sheets: all checks passed');
