@@ -124,4 +124,29 @@ assert.ok(SHEET_RULES.includes('protein_grams') && SHEET_RULES.indexOf('protein_
 assert.equal(apply({ items: [hp('chicken', 200, 20)], total: {} }).total.pro, 38);
 assert.equal(apply({ items: [{ ...m('shrimp', 1), protein_grams: 50 }], total: {} }).total.cal, apply({ items: [m('shrimp', 1)], total: {} }).total.cal);
 assert.ok(!('protein_grams' in apply({ items: [{ name: 'X', sheet: 'halal:nope', grams: 100, protein_grams: 90, cal: 9 }], total: {} }).items[0]));
+
+// Einstein Bros. (guide 2/26/2025), operator order 2026-12-20: honey whole wheat bagel + strawberry shmear, and a honey whole
+// wheat thin with egg, cheddar and turkey sausage.
+const x = (id, multiple) => ({ name: id, sheet: id, multiple, cal: 1, pro: 1, carb: 1, fat: 1, satfat: 1, fiber: 1 });
+const tot = (...i) => macros(apply({ items: i, total: {} }).total);
+eq(tot(x('einstein:honey-whole-wheat-bagel', 1), x('einstein:strawberry-reduced-fat-shmear-1-2-oz', 1), x('einstein:honey-whole-wheat-thin', 1),
+  x('einstein:1-cage-free-egg', 1), x('einstein:cheddar-1-slice', 1), x('einstein:turkey-sausage-patty-1-patty', 1)),
+  { cal: 830, fat: 32, satfat: 12, carb: 98, fiber: 11, pro: 38 });
+eq(tot(x('einstein:latte-iced-24-oz', 1)), { cal: 140, fat: 5, satfat: 3.5, carb: 13, fiber: 0, pro: 12 });
+eq(tot(x('einstein:hot-chocolate-20-oz', 1)), { cal: 490, fat: 12, satfat: 8, carb: 82, fiber: 3, pro: 18 });
+// AMC, operator 2026-12-19: 2 a la carte sliders
+eq(tot(x('amc:cheeseburger-slider', 2)), { cal: 600, fat: 38, satfat: 14, carb: 38, fiber: 0, pro: 22 });
+eq(tot(x('amc:plain-popcorn-no-butter-95-fl-oz-regular', 1)), { cal: 550, fat: 24, satfat: 2, carb: 74, fiber: 14, pro: 12 });
+// Rosati's, operator worksheet 2026-11-17: 4 slices of a 20-slice 16" thin crust with sausage + pepperoni
+eq(tot(x('rosatis:cheese-pizza-slice-16-in-thin-crust', 4), x('rosatis:16in-topping-italian-sausage', 0.2), x('rosatis:16in-topping-pepperoni', 0.2)),
+  { cal: 826, fat: 61.6, satfat: 28.8, carb: 24.8, fiber: 0, pro: 47.4 });
+const count = k => Object.keys(SHEET_INDEX_ALL()).filter(i => i.startsWith(k + ':')).length;
+eq([count('einstein'), count('amc'), count('rosatis')], [167, 67, 380]);
+for (const [i, r] of Object.entries(SHEET_INDEX_ALL())) for (const v of Object.values(r.macros)) assert.ok(Number.isFinite(v) && v >= 0, i);
+// each is sent only when named; Rosati's never goes with photo-only meals unless a follow-up names it
+const only = (text, yes) => { const r = sheetRulesFor(text, false); for (const k of ['einstein', 'amc', 'rosatis', 'subway', 'chipotle']) assert.equal(r.includes('\n' + k + ':'), k === yes, text + ' ' + k); assert.ok(!r.includes('undefined') && !r.includes('null')); };
+only('Einstein Bros honey whole wheat bagel', 'einstein'); only('AMC sliders', 'amc'); only("Rosati's 16 inch thin crust", 'rosatis'); only('Rosati’s pizza', 'rosatis');
+only('everything bagel with cream cheese', null); only('camcorder snack', null);
+assert.ok(sheetRulesFor('', true).includes('einstein:plain-bagel|') && sheetRulesFor('', true).includes('amc:waffle-fries|') && !sheetRulesFor('', true).includes('rosatis:'));
+assert.ok(sheetRulesFor('', true, "this was Rosati's").includes('rosatis:'));
 console.log('restaurant sheets: all checks passed');
