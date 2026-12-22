@@ -36,6 +36,11 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 24px; padding-top: 8px; flex-wrap: wrap; row-gap: 6px; }
 header h1 { font-family: var(--font-serif); font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
 header .sub { font-size: 11px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.model-banner { display: none; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--rs); font-size: 12px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.model-banner.show { display: flex; }
+.model-banner-lines { flex: 1; min-width: 0; }
+.model-banner button { background: none; border: 1px solid var(--border2); color: var(--muted); border-radius: var(--rs); font-size: 11px; padding: 6px 10px; cursor: pointer; }
+.model-check-status { display: block; margin: 6px auto 0; padding: 6px 10px; background: none; border: none; color: var(--dim); font-size: 10px; letter-spacing: 0.04em; cursor: pointer; }
 .app-version { margin-top: 28px; text-align: center; font-size: 10px; color: var(--dim); letter-spacing: 0.06em; }
 .header-right { margin-left: auto; }
 .new-meal-btn { white-space: nowrap; background: none; border: 1px solid var(--border2); color: var(--dim); font-family: var(--font-mono); font-size: 11px; border-radius: var(--rs); padding: 5px 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -199,6 +204,12 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
   <!-- 2026-12-10 operator: new meal moved to a full-width bar below send log / history, clear of the iPhone side status strip -->
   <button class="new-meal-btn" onclick="newMeal()" style="display:block;width:100%;margin:-12px 0 18px;padding:9px 10px;font-size:12px;">↺ new meal</button>
 
+  <!-- Daily model check: alert only, filled by renderModelBanner() -->
+  <div class="model-banner" id="model-banner" role="status">
+    <div class="model-banner-lines" id="model-banner-lines"></div>
+    <button type="button" onclick="hideModelBanner()">hide</button>
+  </div>
+
   <!-- History (item 28 M3 — browse-by-date, built on the M2 storage layer) -->
   <div class="settings-panel" id="history-panel">
     <div class="label" style="display:flex;justify-content:space-between;align-items:center;">
@@ -361,7 +372,8 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-21a</div>
+  <div class="app-version">MacroHub build 2026-12-21b</div>
+  <button type="button" class="model-check-status" id="model-check-status" onclick="checkModels(true)">check for new models</button>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -3703,6 +3715,119 @@ async function newMeal() {
   document.getElementById('meal').focus();
 }
 
+// ── Daily model check (operator, 2026-12-21) ─────────────────────────────────
+// Once a day per provider, reads that provider's own model list (free; same key, same host as the lane itself) and shows a
+// banner. It only ALERTS: it never changes which model a lane calls. Updating a model stays a tested, reviewed code change.
+// MODEL_WATCH must list every model the app calls; tools/test_model_check.mjs fails if one is missing.
+const MODEL_WATCH = [
+  { lane:'claude', id:'claude-opus-5-6',  family:/^claude-opus-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/ },
+  { lane:'claude', id:'claude-fable-5-2', family:/^claude-fable-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/ },
+  { lane:'openai', id:'gpt-6.2-sol',      family:/^gpt-(\d+)(?:\.(\d+))?-sol(?:-\d{4}-\d\d-\d\d)?$/ },
+  { lane:'openai', id:'gpt-6.3-astra',    family:/^gpt-(\d+)(?:\.(\d+))?-astra(?:-\d{4}-\d\d-\d\d)?$/ },
+  { lane:'gemini', id:'gemini-4-carbon',  family:/^gemini-(\d+)(?:\.(\d+))?-carbon$/ },
+  { lane:'grok',   id:'grok-4.7',         family:/^grok-(\d+)(?:\.(\d+))?$/ },
+];
+// A brand-new model name: one plain word after the version (or, for Claude, a new word before it) that is not in `skip`
+// (names that already existed on 2026-12-21 and that the app does not use). Counts only from generation `from` up.
+const MODEL_NEW_NAMES = {
+  claude: { re:/^claude-(?<name>[a-z]+)-(?<maj>\d{1,2})(?:-(?<min>\d{1,2}))?$/, from:[5,0], skip:['opus','fable','sonnet','haiku','mythos'] },
+  openai: { re:/^gpt-(?<maj>\d+)(?:\.(?<min>\d+))?(?:-(?<name>[a-z]+))?$/, from:[6,4], skip:['sol','astra','luna','terra','mini','nano','codex'] },
+  gemini: { re:/^gemini-(?<maj>\d+)(?:\.(?<min>\d+))?-(?<name>[a-z]+)$/, from:[4,0], skip:['carbon','argon','helium','hydrogen','neon','live','flash','image'] },
+};
+const MODEL_LANE_NAMES = { claude:'Claude', openai:'GPT', gemini:'Gemini', grok:'Grok' };
+const MODEL_CACHE_KEY = 'mh_model_lists', MODEL_HIDDEN_KEY = 'mh_model_hidden'; // not mk_: never exported or synced
+
+function _verCmp(a, b) { return a[0] - b[0] || a[1] - b[1]; }
+function _verOf(m) { return m ? [Number(m[1]), Number(m[2] || 0)] : null; }
+
+// lists: { lane: [model ids] }. Returns [{ key, text }], newest version per family only.
+function modelAlerts(lists) {
+  const out = [];
+  MODEL_WATCH.forEach(w => {
+    const ids = lists[w.lane];
+    if (!Array.isArray(ids) || !ids.length) return;
+    const cur = _verOf(w.family.exec(w.id));
+    let best = null;
+    ids.forEach(id => {
+      const v = _verOf(w.family.exec(id));
+      if (v && _verCmp(v, cur) > 0 && (!best || _verCmp(v, best.v) > 0)) best = { id, v };
+    });
+    if (best) out.push({ key: 'new:' + best.id, text: `${best.id} is out. MacroHub uses ${w.id}.` });
+    if (!ids.includes(w.id)) out.push({ key: 'gone:' + w.id, text: `${w.id} is no longer on ${MODEL_LANE_NAMES[w.lane]}'s list and may stop working.` });
+  });
+  Object.keys(MODEL_NEW_NAMES).forEach(lane => {
+    const r = MODEL_NEW_NAMES[lane];
+    (Array.isArray(lists[lane]) ? lists[lane] : []).forEach(id => {
+      const g = (r.re.exec(id) || {}).groups;
+      if (!g || r.skip.includes(g.name) || _verCmp([Number(g.maj), Number(g.min || 0)], r.from) < 0) return;
+      out.push({ key: 'name:' + id, text: `New ${MODEL_LANE_NAMES[lane]} model name: ${id}.` });
+    });
+  });
+  return out;
+}
+
+async function fetchModelIds(lane, key) {
+  const req = {
+    claude: ['https://api.anthropic.com/v1/models?limit=1000', {'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}],
+    openai: ['https://api.openai.com/v1/models', {'Authorization':'Bearer '+key}],
+    gemini: [`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${key}`, {}],
+    grok:   ['https://api.x.ai/v1/models', {'Authorization':'Bearer '+key}],
+  }[lane];
+  const r = await fetch(req[0], { headers: req[1], signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(String(r.status));
+  const d = await r.json();
+  const ids = (d.data || d.models || []).map(m => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean);
+  if (!ids.length) throw new Error('empty list');
+  return ids;
+}
+
+function _readJson(k, fallback) { try { return JSON.parse(localStorage.getItem(k)) || fallback; } catch (e) { return fallback; } }
+function _localDay() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+
+function renderModelBanner(cache) {
+  const lists = {};
+  Object.keys(cache).forEach(l => { lists[l] = cache[l] && cache[l].ids; });
+  const hidden = _readJson(MODEL_HIDDEN_KEY, []);
+  const alerts = modelAlerts(lists).filter(a => !hidden.includes(a.key));
+  const box = document.getElementById('model-banner'), lines = document.getElementById('model-banner-lines');
+  lines.textContent = '';
+  alerts.forEach(a => { const p = document.createElement('div'); p.textContent = a.text; lines.appendChild(p); });
+  if (alerts.length) { const p = document.createElement('div'); p.style.color = 'var(--muted)'; p.textContent = 'Nothing has changed yet. Ask Claude Code to test and update it.'; lines.appendChild(p); }
+  box.dataset.keys = JSON.stringify(alerts.map(a => a.key));
+  box.classList.toggle('show', alerts.length > 0);
+  return alerts.length;
+}
+
+function hideModelBanner() {
+  const box = document.getElementById('model-banner');
+  const keys = JSON.parse(box.dataset.keys || '[]');
+  try { localStorage.setItem(MODEL_HIDDEN_KEY, JSON.stringify([...new Set([..._readJson(MODEL_HIDDEN_KEY, []), ...keys])].slice(-100))); } catch (e) {}
+  box.classList.remove('show');
+}
+
+let _modelCheckRunning = false;
+async function checkModels(force) {
+  if (_modelCheckRunning) return;
+  _modelCheckRunning = true;
+  const status = document.getElementById('model-check-status');
+  try {
+    const cache = _readJson(MODEL_CACHE_KEY, {}), today = _localDay(), failed = [];
+    if (force) { try { localStorage.removeItem(MODEL_HIDDEN_KEY); } catch (e) {} status.textContent = 'checking models…'; }
+    const lanes = Object.keys(MODEL_LANE_NAMES).filter(l => getKey(l));
+    await Promise.all(lanes.filter(l => force || !cache[l] || cache[l].day !== today).map(async l => {
+      try { cache[l] = { day: today, ids: await fetchModelIds(l, getKey(l)) }; }
+      catch (e) { failed.push(MODEL_LANE_NAMES[l]); } // keeps the old list; tried again on the next open
+    }));
+    try { localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+    const n = renderModelBanner(cache);
+    const ok = lanes.filter(l => cache[l] && cache[l].day === today).map(l => MODEL_LANE_NAMES[l]);
+    status.textContent = !lanes.length ? 'check for new models' :
+      [ok.length ? `models checked today: ${ok.join(', ')}` : '', failed.length ? `could not check: ${failed.join(', ')}` : '', 'tap to check again'].filter(Boolean).join(' · ');
+    if (force && !n && !failed.length && lanes.length) showToast('No new models');
+  } catch (e) { status.textContent = 'model check failed · tap to retry'; }
+  finally { _modelCheckRunning = false; }
+}
+
 loadKeys();
 loadSyncSettings();
 renderPhotoGrid();
@@ -3717,6 +3842,10 @@ Object.keys(AI_CONFIGS).forEach(id => {
 // fresh page load is the other half of "no manual": don't wait for an edit or the 5-minute
 // timer to notice a remote change made elsewhere.
 if (getKey('sync-repo') && getKey('sync-pat')) syncNow();
+
+// Daily model check: on open, and when the app comes back to the front on a later day.
+checkModels(false);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkModels(false); });
 </script>
 </body>
 </html>
