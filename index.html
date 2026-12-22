@@ -361,7 +361,7 @@ table.macro-full { width: 100%; border-collapse: collapse; font-size: 11px; }
     <button onclick="generateNourish()" id="nourish-regen-btn" style="margin-top:8px;background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font-mono);font-size:11px;border-radius:var(--rs);padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">↺ regenerate</button>
   </div>
 
-  <div class="app-version">MacroHub build 2026-12-20b</div>
+  <div class="app-version">MacroHub build 2026-12-21a</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -382,7 +382,7 @@ const TWO_STAGE = PIPELINE_MODE === 'two-stage';
 // `model` is the single source of truth for the muted model-ID label shown on the
 // mini-cards and full-table headers — future model swaps update the UI automatically.
 const AI_CONFIGS = {
-  claude: { label:'Claude',  color:'#d4956a', model: TWO_STAGE ? 'sonnet-5.5→fable-5.2' : 'fable-5.2' },
+  claude: { label:'Claude',  color:'#d4956a', model: TWO_STAGE ? 'opus-5.6→fable-5.2' : 'fable-5.2' },
   openai: { label:'GPT-6.3', color:'#74c99a', model: TWO_STAGE ? 'gpt-6.2-sol→gpt-6.3-astra' : 'gpt-6.3-astra' },
   gemini: { label:'Gemini', color:'#7eb8f7', model:'gemini-4-carbon' },
   grok:   { label:'Grok',   color:'#c4b5f7', model:'grok-4.7' },
@@ -2299,22 +2299,22 @@ function buildImageParts_Gemini(batch, notes, isFollowup) {
 
 // ── API calls ──────────────────────────────────────────────────────────────
 
-// Claude lane. Two-stage: stage-1 EXTRACT on Sonnet 5 (all vision + conversation
-// history, standard call, no fallback beta). Direct door: single Fable 5 call with
+// Claude lane. Two-stage: stage-1 EXTRACT on Opus 5.6 (2026-12-21, operator; was Sonnet 5.5) — all vision + conversation
+// history, medium effort, server-side fallback on a safety-classifier decline. Direct door: single Fable 5 call with
 // the Opus 4.8 fallback (pre-v1d behavior). The Fable judge lives in judgeClaude().
 async function callClaude(messages, key) {
   if (TWO_STAGE) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:1500,system:PROMPT_SYSTEM,messages,thinking:{type:'between_tools'}})
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','anthropic-beta':'server-side-fallback-2026-07-01'},
+      body:JSON.stringify({model:'claude-opus-5-6',max_tokens:16000,system:PROMPT_SYSTEM,messages,fallbacks:'default',output_config:{effort:'medium'}})
     });
     const d = await r.json();
     if (!r.ok || d.error) throw new Error(`Claude ${r.status}: ${d.error?.message || JSON.stringify(d)}`);
     if (d.stop_reason === 'refusal') throw new Error('Claude declined this request');
-    // Sonnet 5.5 rejects thinking:{type:'disabled'} (400); 'between_tools' is its thinking-off mode
-    // (no other thinking fields; effort must be high or below — default high). Blocks may still appear in content,
-    // so always filter for the text block rather than assuming content[0].
+    if (d.stop_reason === 'max_tokens') throw new Error('Claude ran out of output room — try again');
+    // Opus 5.6 always thinks (no off switch; effort is the control) and thinking counts toward max_tokens, hence 16000.
+    // Thinking and fallback blocks can precede the answer, so always filter for the text block, never content[0].
     const textBlock = (d.content || []).find(b => b.type === 'text');
     if (!textBlock) throw new Error(`Claude returned no text (stop_reason: ${d.stop_reason || 'unknown'})`);
     return textBlock.text;
@@ -2941,7 +2941,7 @@ ${followupNotes ? 'CORRECTIONS MADE DURING SESSION: ' + followupNotes : ''}
 Write the Nourish diary entry now:`;
 
   try {
-    // Sonnet 5 direct — this is formatting, not judgment; no frontier model, no fallback needed
+    // Opus 5.6 at low effort (2026-12-21, operator; was Sonnet 5.5) — formatting, not judgment. Thinking counts toward max_tokens.
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -2949,11 +2949,13 @@ Write the Nourish diary entry now:`;
         'x-api-key': claudeKey,
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 800,
-        thinking: { type: 'between_tools' },
+        model: 'claude-opus-5-6',
+        max_tokens: 6000,
+        fallbacks: 'default',
+        output_config: { effort: 'low' },
         messages: [{ role: 'user', content: dataPrompt }]
       })
     });
