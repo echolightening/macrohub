@@ -2300,8 +2300,8 @@ function buildImageParts_Gemini(batch, notes, isFollowup) {
 // ── API calls ──────────────────────────────────────────────────────────────
 
 // Claude lane. Two-stage: stage-1 EXTRACT on Opus 5.6 (2026-12-21, operator; was Sonnet 5.5) — all vision + conversation
-// history, medium effort, server-side fallback on a safety-classifier decline. Direct door: single Fable 5 call with
-// the Opus 4.8 fallback (pre-v1d behavior). The Fable judge lives in judgeClaude().
+// history, medium effort, server-side fallback on a safety-classifier decline. Direct door: single Fable 5.2 call with
+// the default fallback (pre-v1d behavior). The Fable judge lives in judgeClaude().
 async function callClaude(messages, key) {
   if (TWO_STAGE) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -2962,6 +2962,7 @@ Write the Nourish diary entry now:`;
     const data = await resp.json();
     if (data.error) throw new Error(data.error.message);
     if (data.stop_reason === 'refusal') throw new Error('Claude declined this request');
+    if (data.stop_reason === 'max_tokens') throw new Error('Claude ran out of output room — try again');
     const textBlock = (data.content || []).find(b => b.type === 'text');
     if (!textBlock) throw new Error('Claude declined this request');
     const text = textBlock.text.trim();
